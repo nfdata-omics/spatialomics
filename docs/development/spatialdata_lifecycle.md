@@ -59,8 +59,9 @@ version available for that sample:
 
 1. `SPACERANGER_TO_ZARR` creates the raw SpatialData from Space Ranger output,
    including the registered CytAssist image when Space Ranger provides both the
-   image and complete transformation matrices. It also preserves a compact
-   capture-area bounding box derived from the complete 16 µm position grid.
+   image and complete transformation matrices, and stores its projected
+   footprint. It also stores the oriented capture-area polygon derived from the
+   complete 16 µm position grid.
 2. `SPATIAL_QUALITY_CONTROL` creates the mandatory QC-annotated version used by
    downstream analyses.
 3. `CELL2LOCATION_DECONVOLUTION` trains one joint spatial model when a single-cell
@@ -138,7 +139,8 @@ spatialdata/<sample>_spatialdata.zarr/
 ```
 
 The directory can be opened directly by SpatialData. Image reporting uses the
-same final directory as a read-only input for H&E samples. With local scratch,
+same final directory as a read-only input for H&E samples, including the
+geometries stored during ingestion. With local scratch,
 the inode budget includes one unpacked store per sample in `workDir` and any
 published copy on the same quota. The final assembly produces no separate archive.
 
@@ -270,7 +272,8 @@ samples to reach final publication.
 - archive transport for raw, QC, Cell2location and ROI SpatialData, with
   terminal extraction for samples without H&E;
 - raw conversion from Space Ranger and archival publication, including
-  conditional registered CytAssist import and compact capture-area geometry;
+  the oriented capture area and conditional registered CytAssist import with
+  its projected footprint;
 - mandatory QC annotation as the downstream baseline;
 - optional Cell2location replacement of the QC version;
 - optional segmentation and microscopy augmentation with keyed fallback;
