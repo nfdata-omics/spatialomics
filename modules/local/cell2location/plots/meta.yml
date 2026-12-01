@@ -23,10 +23,10 @@ input:
         description: |
           Groovy Map containing sample information.
           e.g. [ id:'NFG021_002' ]
-    - zarr_folder:
-        type: directory
-        description: SpatialData Zarr containing Cell2location posterior abundance summaries
-        pattern: "*_cell2location.zarr"
+    - zarr_archive:
+        type: file
+        description: Archived SpatialData Zarr containing Cell2location posterior abundance summaries
+        pattern: "*.zarr.tar"
   - table_key:
       type: string
       description: SpatialData table containing the Cell2location results
@@ -106,10 +106,10 @@ output:
           description: |
             Groovy Map containing sample information.
             e.g. [ id:'NFG021_002' ]
-      - "*_deconvolution_mqc.png":
+      - "*_deconvolution_mqc.webp":
           type: file
           description: Compact total-abundance and cell-type-composition panel for MultiQC
-          pattern: "*_deconvolution_mqc.png"
+          pattern: "*_deconvolution_mqc.webp"
   composition_mqc:
     - - meta:
           type: map

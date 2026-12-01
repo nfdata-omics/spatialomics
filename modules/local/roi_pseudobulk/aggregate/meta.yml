@@ -1,0 +1,57 @@
+name: roi_pseudobulk_aggregate
+description: Aggregate annotated Visium HD bins into ROI-level pseudobulk expression profiles
+keywords:
+  - spatialdata
+  - roi
+  - pseudobulk
+tools:
+  - spatialdata:
+      description: SpatialData is a data framework for storing and manipulating spatial omics data.
+      homepage: https://spatialdata.scverse.org/
+      documentation: https://spatialdata.scverse.org/
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: Sample metadata containing sample ID and optional slide covariates
+    - zarr_archive:
+        type: file
+        description: SpatialData Zarr archive containing imported ROI annotations
+        pattern: "*.zarr.tar"
+  - bin_label:
+      type: string
+      description: SpatialData table key for the Visium HD bins
+output:
+  h5ad:
+    - - meta:
+          type: map
+          description: Sample metadata containing the sample ID
+      - "*_roi_pseudobulk.h5ad":
+          type: file
+          description: ROI-level pseudobulk AnnData object
+          pattern: "*_roi_pseudobulk.h5ad"
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image used by the module
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image used by the module
+containers:
+  docker:
+    linux/amd64:
+      name: docker.io/nfdata/spatialdata:v0.7.2

@@ -3,6 +3,8 @@
 
 import argparse
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import matplotlib
@@ -20,6 +22,7 @@ def parse_args():
         description="Reinsert joint Cell2location posterior results into SpatialData"
     )
     parser.add_argument("--samples", required=True, type=Path)
+    parser.add_argument("--archive-tool", default="zarr_archive")
     parser.add_argument("--posterior-dir", required=True, type=Path)
     parser.add_argument("--posterior-manifest", required=True, type=Path)
     parser.add_argument("--training-history", required=True, type=Path)
@@ -214,11 +217,6 @@ def main():
 
     for row in samples.itertuples(index=False):
         sample_id = row.sample_id
-        input_zarr = Path(row.spatialdata)
-        if not input_zarr.exists():
-            raise FileNotFoundError(
-                f"SpatialData for sample '{sample_id}' does not exist: {input_zarr}"
-            )
         posterior_path = args.posterior_dir / posterior_manifest.loc[
             sample_id, "posterior_file"
         ]
@@ -227,6 +225,11 @@ def main():
                 f"Posterior result for sample '{sample_id}' does not exist: {posterior_path}"
             )
 
+        input_zarr = Path(
+            subprocess.check_output(
+                [args.archive_tool, "extract", sample_id, row.spatialdata], text=True
+            ).rstrip("\n")
+        )
         print(f"Reinserting Cell2location posterior into {sample_id}: {input_zarr}")
         sdata = sd.read_zarr(input_zarr)
         if args.table_key not in sdata.tables:
@@ -329,6 +332,14 @@ def main():
             index_label="location",
         )
         print(f"Wrote deconvolved SpatialData: {output_zarr}")
+        del sdata, table
+        output_archive = output_zarr.with_suffix(".zarr.tar")
+        subprocess.run(
+            [args.archive_tool, "pack", sample_id, str(output_zarr), str(output_archive)],
+            check=True,
+        )
+        shutil.rmtree(output_zarr)
+        shutil.rmtree(input_zarr)
 
 
 if __name__ == "__main__":

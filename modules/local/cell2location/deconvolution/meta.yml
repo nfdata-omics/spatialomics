@@ -15,10 +15,11 @@ tools:
 input:
   - - sample_ids:
         type: list
-        description: Canonically ordered sample IDs corresponding to zarr_folders
-    - zarr_folders:
+        description: Canonically ordered sample IDs corresponding to zarr_archives
+    - zarr_archives:
         type: list
-        description: QC-annotated SpatialData Zarr directories for joint modelling
+        description: QC-annotated SpatialData Zarr archives for joint modelling
+        pattern: "*_qc.zarr.tar"
   - signatures:
       type: file
       description: Gene-by-cell-type expression signatures produced by CELL2LOCATION_REFERENCE

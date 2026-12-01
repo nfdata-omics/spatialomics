@@ -5,7 +5,7 @@ process ROI_PSEUDOBULK {
     container 'docker.io/nfdata/spatialdata:v0.7.2'
 
     input:
-    tuple val(meta), path(zarr)
+    tuple val(meta), path(zarr_archive)
     val bin_label
 
     output:
@@ -19,13 +19,14 @@ process ROI_PSEUDOBULK {
     )
     """
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
+    input_zarr=\$(zarr_archive extract "${meta.id}" "${zarr_archive}")
 
     cat << 'END_SAMPLE' > sample.json
 ${sample}
 END_SAMPLE
 
     roi_pseudobulk.py aggregate \\
-        --zarr "${zarr}" \\
+        --zarr "\$input_zarr" \\
         --bin-label "${bin_label}" \\
         --sample sample.json \\
         --output "${meta.id}_roi_pseudobulk.h5ad"
@@ -33,6 +34,7 @@ END_SAMPLE
 
     stub:
     """
+    zarr_archive extract "${meta.id}" "${zarr_archive}" > /dev/null
     touch "${meta.id}_roi_pseudobulk.h5ad"
     """
 }

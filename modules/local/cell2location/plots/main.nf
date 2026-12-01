@@ -6,7 +6,7 @@ process CELL2LOCATION_PLOTS {
     container 'docker.io/nfdata/spatialdata:v0.7.2'
 
     input:
-    tuple val(meta), path(zarr_folder)
+    tuple val(meta), path(zarr_archive)
     val table_key
     val abundance_statistic
     val uncertainty_min_abundance
@@ -33,6 +33,7 @@ process CELL2LOCATION_PLOTS {
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
     export MPLCONFIGDIR=\${TMPDIR:-/tmp}
     export XDG_CONFIG_HOME=\${TMPDIR:-/tmp}
+    input_zarr=\$(zarr_archive extract "${meta.id}" "${zarr_archive}")
     export XDG_CACHE_HOME=\${TMPDIR:-/tmp}/.cache
     mkdir -p "\$XDG_CACHE_HOME/fontconfig"
 
@@ -42,7 +43,7 @@ END_SCRIPT
 
     python3 plot_cell2location.py \
         ${args} \
-        --input-zarr "${zarr_folder}" \
+        --input-zarr "\$input_zarr" \
         --sample-name "${meta.id}" \
         --output-prefix "${prefix}" \
         --output-dir . \
@@ -55,13 +56,14 @@ END_SCRIPT
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
+    zarr_archive extract "${meta.id}" "${zarr_archive}" > /dev/null
     touch "${prefix}_posterior_mean_vs_q05.pdf"
     touch "${prefix}_relative_posterior_uncertainty_spatial.pdf"
     touch "${prefix}_celltype_abundance_${abundance_statistic}.pdf"
     touch "${prefix}_celltype_fraction_${abundance_statistic}.pdf"
     touch "${prefix}_dominant_celltype_${abundance_statistic}.pdf"
     touch "${prefix}_total_abundance_${abundance_statistic}.pdf"
-    touch "${prefix}_deconvolution_mqc.png"
+    touch "${prefix}_deconvolution_mqc.webp"
     touch "${prefix}_celltype_composition_${abundance_statistic}_mqc.tsv"
     touch "${prefix}_deconvolution_summary_${abundance_statistic}_mqc.tsv"
     touch "${prefix}_diagnostics.tsv"

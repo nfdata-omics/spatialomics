@@ -14,10 +14,10 @@ input:
   - - meta:
         type: map
         description: Groovy Map containing sample information
-    - zarr_folder:
-        type: directory
-        description: Input SpatialData zarr folder
-        pattern: "*.zarr"
+    - zarr_archive:
+        type: file
+        description: Archived SpatialData Zarr input
+        pattern: "*.zarr.tar"
     - roi_annotations:
         type: file
         description: Polygon ROI annotations in crop-local coordinates
@@ -31,13 +31,14 @@ input:
         description: Capture-area image used to create the ROI annotations
         pattern: "*_visium_capture_area.ome.tif"
 output:
-  zarr:
+  archive:
     - - meta:
           type: map
           description: Groovy Map containing sample information
-      - "*_roi_annotations.zarr":
-          type: directory
-          description: SpatialData zarr folder containing imported ROI annotations
+      - "*_roi_annotations.zarr.tar":
+          type: file
+          description: Archived SpatialData Zarr containing imported ROI annotations
+          pattern: "*_roi_annotations.zarr.tar"
   roi_plot:
     - - meta:
           type: map

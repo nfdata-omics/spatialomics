@@ -9,7 +9,6 @@ include { SPACERANGER_COUNT           } from '../modules/nf-core/spaceranger/cou
 include { COLLECT_SPACERANGER_METRICS } from '../modules/local/collect_spaceranger_metrics/main'
 include { SPACERANGER_TO_ZARR         } from '../modules/local/spaceranger_to_zarr/main'
 include { UNTAR as UNTAR_SPACERANGER_OUTS } from '../modules/nf-core/untar/main'
-include { TAR as TAR_RAW               } from '../modules/nf-core/tar/main'
 include { SPATIAL_QUALITY_CONTROL     } from '../modules/local/spatial_quality_control/main'
 include { SPATIAL_QC_PLOTS            } from '../modules/local/spatial_qc_plots/main'
 include { COLLECT_QC                  } from '../modules/local/collect_qc/main'
@@ -26,6 +25,7 @@ include { COMBINE_ROI_PSEUDOBULK     } from '../modules/local/roi_pseudobulk/com
 include { CELLPOSE_SEGMENTATION       } from '../modules/local/cellpose_segmentation/main'
 include { SKIMAGE_WATERSHED_SEGMENTATION } from '../modules/local/skimage_watershed_segmentation/main'
 include { SPATIALDATA_AUGMENT_WITH_SEGMENTATION } from '../modules/local/spatialdata_augment_with_segmentation/main'
+include { EXTRACT_FINAL_SPATIALDATA   } from '../modules/local/extract_final_spatialdata/main'
 include { SPATIAL_IMAGE_REPORTS       } from '../modules/local/spatial_image_reports/main'
 include { ASSEMBLE_SPATIAL_MULTIQC    } from '../modules/local/assemble_spatial_multiqc/main'
 include { BIN2CELL                    } from '../modules/local/bin2cell/main'
@@ -168,16 +168,11 @@ workflow SPATIALOMICS {
     )
     ch_versions = ch_versions.mix(SPACERANGER_TO_ZARR.out.versions.first())
 
-    TAR_RAW (
-        SPACERANGER_TO_ZARR.out.zarr,
-        '.gz'
-    )
-
     //
     // MODULE: Spatial quality control
     //
     SPATIAL_QUALITY_CONTROL (
-        SPACERANGER_TO_ZARR.out.zarr,
+        SPACERANGER_TO_ZARR.out.archive,
         params.bin_analysis_bin_size,
         params.bin_analysis_min_counts,
         params.bin_analysis_min_genes,
@@ -186,7 +181,7 @@ workflow SPATIALOMICS {
     ch_versions = ch_versions.mix(SPATIAL_QUALITY_CONTROL.out.versions.first())
 
     SPATIAL_QC_PLOTS (
-        SPATIAL_QUALITY_CONTROL.out.zarr,
+        SPATIAL_QUALITY_CONTROL.out.archive,
         params.bin_analysis_bin_size
     )
     ch_versions = ch_versions.mix(SPATIAL_QC_PLOTS.out.versions.first())
@@ -227,7 +222,7 @@ workflow SPATIALOMICS {
 
         // Canonically order the sample/SpatialData pairs before concatenation so
         // seeded minibatching and task hashes remain reproducible.
-        SPATIAL_QUALITY_CONTROL.out.zarr
+        SPATIAL_QUALITY_CONTROL.out.archive
             .toSortedList { left, right -> left[0].id <=> right[0].id }
             .map { samples ->
                 [
@@ -246,7 +241,7 @@ workflow SPATIALOMICS {
         )
 
         // Reinsert all posterior results in one lightweight task and then restore
-        // the established per-sample [meta, zarr] workflow contract by sample ID.
+        // the per-sample [meta, archive] tuples by sample ID.
         CELL2LOCATION_REINSERT (
             ch_cell2location_sample_set,
             CELL2LOCATION_DECONVOLUTION.out.posteriors,
@@ -255,22 +250,22 @@ workflow SPATIALOMICS {
             CELL2LOCATION_DECONVOLUTION.out.diagnostics
         )
 
-        CELL2LOCATION_REINSERT.out.zarr
+        CELL2LOCATION_REINSERT.out.archive
             .flatten()
-            .map { zarr ->
-                [zarr.name.replaceFirst(/_cell2location\.zarr$/, ''), zarr]
+            .map { archive ->
+                [archive.name.replaceFirst(/_cell2location\.zarr\.tar$/, ''), archive]
             }
             .join(
-                SPATIAL_QUALITY_CONTROL.out.zarr.map { meta, _zarr -> [meta.id, meta] },
+                SPATIAL_QUALITY_CONTROL.out.archive.map { meta, _archive -> [meta.id, meta] },
                 failOnDuplicate: true,
                 failOnMismatch: true
             )
-            .map { _sample_id, zarr, meta -> [meta, zarr] }
-            .set { ch_cell2location_zarr }
+            .map { _sample_id, archive, meta -> [meta, archive] }
+            .set { ch_cell2location_archive }
 
         // Generate complete per-sample result plots and MultiQC inputs.
         CELL2LOCATION_PLOTS (
-            ch_cell2location_zarr,
+            ch_cell2location_archive,
             params.bin_analysis_bin_size,
             params.cell2location_abundance_statistic,
             params.cell2location_uncertainty_min_abundance,
@@ -285,9 +280,9 @@ workflow SPATIALOMICS {
             CELL2LOCATION_PLOTS.out.summary_mqc.map { _meta, path -> path }
         )
 
-        ch_analysis_zarr = ch_cell2location_zarr
+        ch_analysis_archive = ch_cell2location_archive
     } else {
-        ch_analysis_zarr = SPATIAL_QUALITY_CONTROL.out.zarr
+        ch_analysis_archive = SPATIAL_QUALITY_CONTROL.out.archive
     }
 
     //
@@ -297,8 +292,8 @@ workflow SPATIALOMICS {
     ch_microscopy_images = ch_prepared_microscopy_images
         .filter { _meta, image -> image }
 
-    SPACERANGER_TO_ZARR.out.zarr
-        .map { meta, zarr -> [["id": meta.id], zarr] }
+    SPACERANGER_TO_ZARR.out.archive
+        .map { meta, archive -> [["id": meta.id], archive] }
         .join(ch_microscopy_images)
         .set { ch_extract_visium_region_inputs }
 
@@ -311,13 +306,13 @@ workflow SPATIALOMICS {
     ch_versions = ch_versions.mix(EXTRACT_VISIUM_REGION.out.versions.first())
 
     // Import optional ROI annotations without adding their paths to the shared sample metadata.
-    ch_analysis_zarr
-        .map { meta, zarr -> [meta.id, meta, zarr] }
+    ch_analysis_archive
+        .map { meta, archive -> [meta.id, meta, archive] }
         .join(ch_roi_annotations.map { meta, annotations -> [meta.id, meta, annotations] })
         .join(EXTRACT_VISIUM_REGION.out.bounds.map { meta, bounds -> [meta.id, bounds] })
         .join(EXTRACT_VISIUM_REGION.out.crop.map { meta, crop -> [meta.id, crop] })
-        .map { _id, meta, zarr, annotation_meta, annotations, bounds, crop ->
-            [meta + annotation_meta, zarr, annotations, bounds, crop]
+        .map { _id, meta, archive, annotation_meta, annotations, bounds, crop ->
+            [meta + annotation_meta, archive, annotations, bounds, crop]
         }
         .set { ch_import_roi_annotations_inputs }
 
@@ -326,7 +321,7 @@ workflow SPATIALOMICS {
     )
 
     ROI_PSEUDOBULK(
-        IMPORT_ROI_ANNOTATIONS.out.zarr,
+        IMPORT_ROI_ANNOTATIONS.out.archive,
         params.roi_pseudobulk_bin_size
     )
     COMBINE_ROI_PSEUDOBULK(ROI_PSEUDOBULK.out.h5ad.collect { _meta, h5ad -> h5ad })
@@ -343,16 +338,16 @@ workflow SPATIALOMICS {
         .mix(PSEUDOBULK_PREPROCESS.out.multiqc_scores.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.explained_variance.map { _meta, path -> path })
 
-    ch_analysis_zarr
-        .map { meta, zarr -> [meta.id, meta, zarr] }
+    ch_analysis_archive
+        .map { meta, archive -> [meta.id, meta, archive] }
         .join(
-            IMPORT_ROI_ANNOTATIONS.out.zarr.map { meta, zarr -> [meta.id, zarr] },
+            IMPORT_ROI_ANNOTATIONS.out.archive.map { meta, archive -> [meta.id, archive] },
             remainder: true
         )
-        .map { _id, meta, input_zarr, annotated_zarr = null ->
-            [meta, annotated_zarr ?: input_zarr]
+        .map { _id, meta, input_archive, annotated_archive = null ->
+            [meta, annotated_archive ?: input_archive]
         }
-        .set { ch_zarr_before_microscopy }
+        .set { ch_archive_before_microscopy }
 
     // Prepare the native-resolution grayscale image once for SpatialData and
     // for the segmentation consumers that use it.
@@ -386,38 +381,38 @@ workflow SPATIALOMICS {
         error "Unsupported segmentation method '${params.segmentation_method}'. Use 'cellpose' or 'skimage_watershed'."
     }
 
-    // Pair each selected Zarr with the prepared grayscale TIFF or the
-    // samplesheet's empty image value. Preserve the selected Zarr's metadata.
+    // Pair each selected archive with the prepared grayscale TIFF or the
+    // samplesheet's empty image value. Preserve the sample metadata.
     ch_assembly_microscopy = PREPARE_SEGMENTATION_IMAGE.out.tiff.mix(
         ch_prepared_microscopy_images.filter { _meta, image -> !image }
     )
-    ch_zarr_before_microscopy
-        .map { meta, zarr -> [meta.id, meta, zarr] }
+    ch_archive_before_microscopy
+        .map { meta, archive -> [meta.id, meta, archive] }
         .join(
             ch_assembly_microscopy.map { meta, image -> [meta.id, image] },
             failOnDuplicate: true,
             failOnMismatch: true
         )
-        .branch { id, meta, zarr, image ->
+        .branch { id, meta, archive, image ->
             with_he: image
-                return [id, meta, zarr, image]
+                return [id, meta, archive, image]
             without_he: true
-                return [meta, zarr]
+                return [meta, archive]
         }
-        .set { ch_zarr_by_image }
+        .set { ch_archive_by_image }
 
     if ( params.skip_segmentation ) {
-        ch_assembly_inputs = ch_zarr_by_image.with_he.map { _id, meta, zarr, image ->
-            [meta, zarr, image, []]
+        ch_assembly_inputs = ch_archive_by_image.with_he.map { _id, meta, archive, image ->
+            [meta, archive, image, []]
         }
     } else {
-        ch_assembly_inputs = ch_zarr_by_image.with_he
+        ch_assembly_inputs = ch_archive_by_image.with_he
             .join(
                 ch_segmentation_masks.map { meta, mask -> [meta.id, mask] },
                 failOnDuplicate: true,
                 failOnMismatch: true
             )
-            .map { _id, meta, zarr, image, mask -> [meta, zarr, image, [mask]] }
+            .map { _id, meta, archive, image, mask -> [meta, archive, image, [mask]] }
     }
 
     SPATIALDATA_AUGMENT_WITH_SEGMENTATION (
@@ -427,7 +422,9 @@ workflow SPATIALOMICS {
         2048
     )
 
-    ch_final_zarr = SPATIALDATA_AUGMENT_WITH_SEGMENTATION.out.zarr.mix(ch_zarr_by_image.without_he)
+    EXTRACT_FINAL_SPATIALDATA(ch_archive_by_image.without_he)
+
+    ch_final_zarr = SPATIALDATA_AUGMENT_WITH_SEGMENTATION.out.zarr.mix(EXTRACT_FINAL_SPATIALDATA.out.zarr)
 
     SPATIALDATA_AUGMENT_WITH_SEGMENTATION.out.zarr
         .map { meta, zarr -> [meta.id, meta, zarr] }

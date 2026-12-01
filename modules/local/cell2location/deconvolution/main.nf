@@ -6,7 +6,7 @@ process CELL2LOCATION_DECONVOLUTION {
     container 'docker.io/nfdata/cell2location-cuda:v0.1.5-torch2.8.0-cuda12.9'
 
     input:
-    tuple val(sample_ids), path(zarr_folders, arity: '1..*')
+    tuple val(sample_ids), path(zarr_archives, arity: '1..*')
     path signatures
 
     output:
@@ -18,11 +18,11 @@ process CELL2LOCATION_DECONVOLUTION {
 
     script:
     def args = task.ext.args ?: ''
-    if (sample_ids.size() != zarr_folders.size()) {
-        error "CELL2LOCATION_DECONVOLUTION received ${sample_ids.size()} sample IDs and ${zarr_folders.size()} SpatialData paths"
+    if (sample_ids.size() != zarr_archives.size()) {
+        error "CELL2LOCATION_DECONVOLUTION received ${sample_ids.size()} sample IDs and ${zarr_archives.size()} SpatialData archives"
     }
     def sample_rows = (0..<sample_ids.size()).collect { index ->
-        "${sample_ids[index]}\t${zarr_folders[index]}"
+        "${sample_ids[index]}\t${zarr_archives[index]}"
     }.join('\n')
     """
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
@@ -42,6 +42,7 @@ END_SCRIPT
 
     python3 deconvolve.py \
         ${args} \
+        --archive-tool "\$(command -v zarr_archive)" \
         --samples samples.tsv \
         --signatures "${signatures}" \
         --output-dir cell2location_posteriors \

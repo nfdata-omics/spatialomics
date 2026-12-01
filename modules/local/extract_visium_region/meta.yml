@@ -37,10 +37,10 @@ input:
         description: |
           Groovy Map containing sample information.
           e.g. [ id:'NFG021_002' ]
-    - zarr_folder:
-        type: directory
-        description: Input Visium HD SpatialData zarr folder
-        pattern: "*.zarr"
+    - zarr_archive:
+        type: file
+        description: Archived SpatialData Zarr input
+        pattern: "*.zarr.tar.gz"
     - microscopy_image:
         type: file
         description: Full-resolution grayscale or RGB TIFF microscopy image

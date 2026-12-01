@@ -14,7 +14,7 @@ in place.
 ## Analytical spatial QC
 
 - Keep `SPATIAL_QUALITY_CONTROL` upstream of Cell2location, ROI import and
-  final assembly. It continues to emit the QC-annotated Zarr, per-bin
+  final assembly. It emits the QC-annotated Zarr archive, per-bin
   annotations and per-sample QC metrics.
 - Preserve the selected bin resolution, QC calculations, thresholds,
   `in_tissue`, `qc_pass` and missing-value semantics.
@@ -28,15 +28,15 @@ in place.
 ## Final SpatialData assembly
 
 Use the existing late augmentation step as the final assembler. Its base is
-the per-sample Zarr selected after QC, optional Cell2location and optional ROI
-import. Associate it with the prepared samplesheet image and any segmentation
-mask by sample ID.
+the per-sample Zarr archive selected after QC, optional Cell2location and
+optional ROI import. Associate it with the prepared samplesheet image and any
+segmentation mask by sample ID.
 
 | Inputs for the sample                          | Final SpatialData                                                                  |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
 | H&E and segmentation mask                      | Base Zarr plus native-resolution H&E, its reduced preview and segmentation labels. |
 | H&E only, including with `--skip_segmentation` | Base Zarr plus native-resolution H&E and its reduced preview.                      |
-| No H&E                                         | Publish the selected upstream Zarr directly.                                       |
+| No H&E                                         | Extract the selected archive and publish the resulting Zarr directory.             |
 
 - Use the prepared version of the samplesheet `image`, including the existing
   CZI conversion where applicable. Preserve the single-channel

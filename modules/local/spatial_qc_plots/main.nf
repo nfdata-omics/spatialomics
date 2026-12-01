@@ -6,7 +6,7 @@ process SPATIAL_QC_PLOTS {
     container 'docker.io/nfdata/spatialdata:v0.7.2'
 
     input:
-    tuple val(meta), path(zarr_folder)
+    tuple val(meta), path(zarr_archive)
     val resolution
 
     output:
@@ -20,6 +20,7 @@ process SPATIAL_QC_PLOTS {
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
     export MPLCONFIGDIR=\${TMPDIR:-/tmp}
     export XDG_CONFIG_HOME=\${TMPDIR:-/tmp}
+    input_zarr=\$(zarr_archive extract "${meta.id}" "${zarr_archive}")
     export XDG_CACHE_HOME=\${TMPDIR:-/tmp}/.cache
     mkdir -p "\$XDG_CACHE_HOME/fontconfig"
 
@@ -32,7 +33,7 @@ ${file("${moduleDir}/spatial_qc_plots.py").text}
 END_SCRIPT
 
     python3 spatial_qc_plots.py \
-        --zarr "${zarr_folder}" \
+        --zarr "\$input_zarr" \
         --sample "${prefix}" \
         --resolution "${resolution}"
 
@@ -43,6 +44,7 @@ END_SCRIPT
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
+    zarr_archive extract "${meta.id}" "${zarr_archive}" > /dev/null
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
     touch "${prefix}_qc_distributions.png"
     touch "${prefix}_qc_mqc.webp"

@@ -13,10 +13,10 @@ input:
   - - meta:
         type: map
         description: Sample metadata containing the sample ID
-    - zarr_folder:
-        type: directory
-        description: QC-annotated SpatialData Zarr
-        pattern: "*.zarr"
+    - zarr_archive:
+        type: file
+        description: Archived QC-annotated SpatialData Zarr
+        pattern: "*.zarr.tar"
   - resolution:
       type: string
       description: Key of the QC-annotated Visium bin table

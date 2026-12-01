@@ -131,10 +131,9 @@ Nested properties are serialised as compact JSON strings. A QuPath-style
 The importer currently fails if the target shape element already exists. It
 does not silently overwrite an existing ROI annotation set.
 
-For annotated samples, the importer writes `<sample>_roi_annotations.zarr`
-from the QC or Cell2location SpatialData. Optional segmentation and microscopy
-augmentation uses this annotated Zarr when available. The workflow publishes
-the annotated Zarr directly when microscopy augmentation is skipped.
+For annotated samples, the importer emits `<sample>_roi_annotations.zarr.tar`
+from the QC or Cell2location SpatialData. The final assembly uses this archive
+when available and publishes the resulting annotated Zarr directory.
 
 ## Reporting contract
 

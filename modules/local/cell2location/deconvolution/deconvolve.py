@@ -4,6 +4,8 @@
 import argparse
 import json
 import random
+import shutil
+import subprocess
 from pathlib import Path
 
 
@@ -12,6 +14,7 @@ def parse_args():
         description="Run joint Cell2location deconvolution across SpatialData samples"
     )
     parser.add_argument("--samples", required=True, type=Path)
+    parser.add_argument("--archive-tool", default="zarr_archive")
     parser.add_argument("--signatures", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--output-manifest", required=True, type=Path)
@@ -124,11 +127,11 @@ def main():
     original_obs_key = "_c2l_original_obs_name"
 
     for row in samples.itertuples(index=False):
-        input_zarr = Path(row.spatialdata)
-        if not input_zarr.exists():
-            raise FileNotFoundError(
-                f"SpatialData for sample '{row.sample_id}' does not exist: {input_zarr}"
-            )
+        input_zarr = Path(
+            subprocess.check_output(
+                [args.archive_tool, "extract", row.sample_id, row.spatialdata], text=True
+            ).rstrip("\n")
+        )
         print(f"Reading SpatialData for {row.sample_id}: {input_zarr}")
         sdata = sd.read_zarr(input_zarr)
         if args.table_key not in sdata.tables:
@@ -225,6 +228,7 @@ def main():
             f"{int(qc_pass.sum())} / {table.n_obs}"
         )
         del sdata, table, counts
+        shutil.rmtree(input_zarr)
 
     shared_genes = pd.Index(
         [gene for gene in signatures.index if gene in shared_gene_set],

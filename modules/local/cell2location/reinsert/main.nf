@@ -6,14 +6,14 @@ process CELL2LOCATION_REINSERT {
     container 'docker.io/nfdata/spatialdata:v0.7.2'
 
     input:
-    tuple val(sample_ids), path(zarr_folders, arity: '1..*')
+    tuple val(sample_ids), path(zarr_archives, arity: '1..*')
     path posterior_dir
     path posterior_manifest
     path training_history
     path diagnostics
 
     output:
-    path "*_cell2location.zarr",               emit: zarr
+    path "*_cell2location.zarr.tar",            emit: archive
     path "*_cell2location_abundance_mean.csv", emit: abundance_mean
     path "*_cell2location_abundance_q05.csv",  emit: abundance_q05
     path "cell2location_training_history.png", emit: training_history_plot
@@ -24,11 +24,11 @@ process CELL2LOCATION_REINSERT {
 
     script:
     def args = task.ext.args ?: ''
-    if (sample_ids.size() != zarr_folders.size()) {
-        error "CELL2LOCATION_REINSERT received ${sample_ids.size()} sample IDs and ${zarr_folders.size()} SpatialData paths"
+    if (sample_ids.size() != zarr_archives.size()) {
+        error "CELL2LOCATION_REINSERT received ${sample_ids.size()} sample IDs and ${zarr_archives.size()} SpatialData archives"
     }
     def sample_rows = (0..<sample_ids.size()).collect { index ->
-        "${sample_ids[index]}\t${zarr_folders[index]}"
+        "${sample_ids[index]}\t${zarr_archives[index]}"
     }.join('\n')
     """
     export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
@@ -48,6 +48,7 @@ END_SCRIPT
 
     python3 reinsert.py \
         ${args} \
+        --archive-tool "\$(command -v zarr_archive)" \
         --samples samples.tsv \
         --posterior-dir "${posterior_dir}" \
         --posterior-manifest "${posterior_manifest}" \
@@ -57,14 +58,18 @@ END_SCRIPT
     """
 
     stub:
-    def zarr_outputs = sample_ids.collect { sample_id ->
-        "mkdir -p ${sample_id}_cell2location.zarr"
+    def archive_outputs = sample_ids.collect { sample_id ->
+        def store = "${sample_id}_cell2location.zarr"
+        """
+        mkdir -p "${store}"
+        zarr_archive pack "${sample_id}" "${store}" "${store}.tar"
+        """.stripIndent()
     }.join('\n')
     def csv_outputs = sample_ids.collect { sample_id ->
         "touch ${sample_id}_cell2location_abundance_mean.csv ${sample_id}_cell2location_abundance_q05.csv"
     }.join('\n')
     """
-    ${zarr_outputs}
+    ${archive_outputs}
     ${csv_outputs}
     touch cell2location_training_history.png
     touch cell2location_reconstruction_accuracy.png

@@ -14,10 +14,11 @@ tools:
 input:
   - - sample_ids:
         type: list
-        description: Canonically ordered sample IDs corresponding to zarr_folders
-    - zarr_folders:
+        description: Canonically ordered sample IDs corresponding to zarr_archives
+    - zarr_archives:
         type: list
-        description: Original QC-annotated SpatialData Zarr directories
+        description: Original QC-annotated SpatialData Zarr archives
+        pattern: "*_qc.zarr.tar"
   - posterior_dir:
       type: directory
       description: Per-sample posterior H5AD files from joint Cell2location inference
@@ -35,11 +36,11 @@ input:
       description: Joint-model settings and compact reconstruction diagnostics
       pattern: "cell2location_joint_diagnostics.json"
 output:
-  zarr:
-    - "*_cell2location.zarr":
-        type: directory
-        description: Per-sample SpatialData containing Cell2location posterior summaries
-        pattern: "*_cell2location.zarr"
+  archive:
+    - "*_cell2location.zarr.tar":
+        type: file
+        description: Per-sample SpatialData archive containing Cell2location posterior summaries
+        pattern: "*_cell2location.zarr.tar"
   abundance_mean:
     - "*_cell2location_abundance_mean.csv":
         type: file

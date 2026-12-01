@@ -9,14 +9,12 @@ process SPACERANGER_TO_ZARR {
     val filtered_counts_file
 
     output:
-    tuple val(meta), path("*.zarr"), emit: zarr
-    path "versions.yml"            , emit: versions
+    tuple val(meta), path("*.zarr.tar.gz"), emit: archive
+    path "versions.yml", emit: versions
 
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
-    """
-    #!/usr/bin/env python3
-
+    def conversion = """
     import json
     import os
     from pathlib import Path
@@ -168,18 +166,22 @@ process SPACERANGER_TO_ZARR {
 
     with open('versions.yml', 'w') as f:
         yaml.dump(versions, f)
+    """.stripIndent(true)
+    """
+    python3 << 'END_CONVERSION'
+${conversion}
+END_CONVERSION
+
+    zarr_archive pack "${meta.id}" "${prefix}.zarr" "${prefix}.zarr.tar.gz"
     """
 
     stub:
-    """
-    #!/usr/bin/env python3
-
-    import os
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    def versions_script = """
     import sys
     import importlib
     import pkg_resources
     import yaml
-    os.makedirs("${meta.id}.zarr", exist_ok=True)
 
     # ----------------------------------
     # Print versions of relevant libraries
@@ -211,6 +213,14 @@ process SPACERANGER_TO_ZARR {
 
     with open('versions.yml', 'w') as f:
         yaml.dump(versions, f)
+    """.stripIndent(true)
+    """
+    mkdir -p "${prefix}.zarr"
+    zarr_archive pack "${meta.id}" "${prefix}.zarr" "${prefix}.zarr.tar.gz"
+
+    python3 << 'END_VERSIONS'
+${versions_script}
+END_VERSIONS
 
     """
 

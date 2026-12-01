@@ -175,16 +175,14 @@ Joint inference produces one posterior-result artifact per sample. The single
 lightweight reintegration process then preserves the established per-sample outputs:
 
 ```text
-<sample>_cell2location.zarr/
+<sample>_cell2location.zarr.tar
 <sample>_cell2location_abundance_mean.csv
 <sample>_cell2location_abundance_q05.csv
 ```
 
-The CSV files are published under `${params.outdir}/deconvolution/`. Each Zarr is
-passed downstream and included in the final published SpatialData rather than
-published independently by the module. The workflow-facing reintegration output
-retains the existing `[meta, zarr]` tuple contract so downstream segmentation,
-plotting and final publication remain sample-oriented.
+The CSV files are published under `${params.outdir}/deconvolution/`. The workflow
+passes each internal Zarr archive downstream as `[meta, archive]`, so plotting
+and final SpatialData assembly can materialize it by sample.
 
 ### Selected abundance statistic
 
@@ -326,15 +324,14 @@ segmentation or deconvolution content does not suppress other spatial content.
    samples. It joins posterior artifacts to original QC SpatialData by
    sample ID, fails on duplicates or missing matches, renders the joint-model
    training and reconstruction plots, and preserves the current per-sample
-   deconvolved Zarr and abundance-CSV outputs. The workflow expands those
+   deconvolved Zarr archive and abundance-CSV outputs. The workflow expands those
    outputs back into keyed per-sample channels.
-5. `CELL2LOCATION_PLOTS` remains sample-oriented and receives the reinserted
-   Zarrs. It retains only genuinely sample-specific diagnostics in each sample directory;
-   the shared training history and model-wide reconstruction diagnostics are
-   produced by `CELL2LOCATION_REINSERT`.
-6. The reintegrated `[meta, zarr]` channel is routed into the existing segmentation,
-   final SpatialData, MultiQC and publication paths. The no-reference branch will
-   remain unchanged.
+5. `CELL2LOCATION_PLOTS` remains sample-oriented and extracts the reinserted
+   Zarr archives. It retains sample-specific diagnostics in each sample directory.
+   `CELL2LOCATION_REINSERT` produces the shared training history and model-wide
+   reconstruction diagnostics.
+6. Final SpatialData assembly receives the reintegrated `[meta, archive]` channel
+   when a reference is supplied and the QC archive channel otherwise.
 7. Module metadata, stubs, output documentation and this specification describe
    the final interfaces. Realistic GPU and end-to-end validation remains user-run.
 
