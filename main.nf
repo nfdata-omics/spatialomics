@@ -87,6 +87,7 @@ workflow NFDATAOMICS_SPATIALOMICS {
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,
+        params.multiqc_extra_content,
         params.outdir,
     )
     emit:

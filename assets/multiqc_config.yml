@@ -6,12 +6,12 @@ report_section_order:
     order: 5000
   spaceranger_metrics:
     order: 4000
-  spaceranger_metrics_mapping:
-    order: 4000
   spaceranger_metrics_sequencing:
-    after: spaceranger_metrics_mapping
-  spaceranger_metrics_2um:
+    order: 4000
+  spaceranger_metrics_mapping:
     after: spaceranger_metrics_sequencing
+  spaceranger_metrics_2um:
+    after: spaceranger_metrics_mapping
   spaceranger_metrics_8um:
     after: spaceranger_metrics_2um
   spaceranger_metrics_16um:
@@ -76,10 +76,10 @@ table_columns_visible:
 # # Customize the columns order in the general stats table
 table_columns_placement:
   "Custom content: SpaceRanger":
-    "Number of Bins Under Tissue 8 µm": 1100
-    "Mean Reads Under Tissue per Bin 8 µm": 1200
-    "Mean UMIs Under Tissue per Bin 8 µm": 1300
-    "Total Genes Detected Under Tissue 8 µm": 1400
+    "Number of Bins Under Tissue 16 µm": 1100
+    "Mean Reads Under Tissue per Bin 16 µm": 1200
+    "Mean UMIs Under Tissue per Bin 16 µm": 1300
+    "Total Genes Detected Under Tissue 16 µm": 1400
 
 # Grouping R1 and R2 in the same table entry
 table_sample_merge:
@@ -124,27 +124,27 @@ custom_data:
   spaceranger_general_stats:
     plot_type: "generalstats"
     headers:
-      - "Number of Bins Under Tissue 8 µm":
+      - "Number of Bins Under Tissue 16 µm":
           namespace: "SpaceRanger"
           title: "Number of bins"
-          description: "Number of 8 µm binned squares under tissue."
-      - "Mean Reads Under Tissue per Bin 8 µm":
+          description: "Number of 16 µm binned squares under tissue."
+      - "Mean Reads Under Tissue per Bin 16 µm":
           namespace: "SpaceRanger"
           title: "Mean Reads"
-          description: "The mean number of reads under tissue per bin of 8 µm."
-      - "Mean UMIs Under Tissue per Bin 8 µm":
+          description: "The mean number of reads under tissue per bin of 16 µm."
+      - "Mean UMIs Under Tissue per Bin 16 µm":
           namespace: "SpaceRanger"
           title: "Mean UMIs"
-          description: "The mean number of UMIs under tissue per bin of 8 µm."
-      - "Total Genes Detected Under Tissue 8 µm":
+          description: "The mean number of UMIs under tissue per bin of 16 µm."
+      - "Total Genes Detected Under Tissue 16 µm":
           namespace: "SpaceRanger"
           title: "Total Genes"
-          description: "The total number of genes detected in 8 µm resolution."
+          description: "The total number of genes detected at 16 µm resolution."
     pconfig:
-      - "Number of Bins Under Tissue 8 µm"
-      - "Mean Reads Under Tissue per Bin 8 µm"
-      - "Mean UMIs Under Tissue per Bin 8 µm"
-      - "Total Genes Detected Under Tissue 8 µm"
+      - "Number of Bins Under Tissue 16 µm"
+      - "Mean Reads Under Tissue per Bin 16 µm"
+      - "Mean UMIs Under Tissue per Bin 16 µm"
+      - "Total Genes Detected Under Tissue 16 µm"
 
   spaceranger_metrics_mapping:
     parent_id: spaceranger_metrics
@@ -207,9 +207,6 @@ custom_data:
       "Q30 Bases in UMI":
         title: "Q30 Bases in UMI"
         description: "Fraction of UMI bases with Q-score >= 30, excluding very low quality/no-call (Q <= 2) bases from the denominator."
-      "Fraction of Bins Under Tissue 8 µm":
-        title: "Fraction of Bins Under Tissue 8 µm"
-        description: "Fraction of 8 µm bins covered by tissue."
       "UMIs per sq mm of Tissue":
         title: "UMIs per sq mm of Tissue"
         description: "Number of UMIs from the Gene Expression library observed per unit area of tissue."

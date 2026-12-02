@@ -48,6 +48,12 @@
                     "type": "string",
                     "description": "MultiQC report title. Printed as page header, used for filename if not otherwise specified.",
                     "fa_icon": "fas fa-file-signature"
+                },
+                "multiqc_extra_content": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Include the 2 µm and 8 µm Space Ranger QC tables in the standard MultiQC report.",
+                    "help_text": "By default the standard report shows spatial QC metrics at 16 µm. A file supplied with --multiqc_config defines its own report layout."
                 }
             }
         },
