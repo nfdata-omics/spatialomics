@@ -1,0 +1,3 @@
+sample_id,patient,organism,tissue,assay,stain,source_dataset,crop_type,in_tissue_fraction_16um
+Visium_HD_Human_Colon_Cancer_P5_mock,P5,Homo sapiens,colon,Visium HD,H&E,Visium_HD_Human_Colon_Cancer_P5,fully_in_tissue,1.0
+Visium_HD_Human_Colon_Cancer_P5_mock2,P5,Homo sapiens,colon,Visium HD,H&E,Visium_HD_Human_Colon_Cancer_P5,crosses_tissue_gap,0.750625
