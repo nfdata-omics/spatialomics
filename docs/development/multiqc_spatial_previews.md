@@ -77,7 +77,8 @@ The previews must follow these conventions:
   outlines and diagnostic image structure legible;
 - a target encoded preview budget of approximately 1--2 MiB per sample for the
   standard registration, QC, segmentation-review and deconvolution set;
-- lazy-loaded HTML images;
+- initially collapsed per-sample previews, with at most one sample open and
+  image sources activated only while its panel is open;
 - no silent omission of user-requested crop areas.
 
 The spatial previews do not provide useful LLM input. The supported upstream
@@ -279,9 +280,16 @@ decision. The implementation:
 - regularizes the Cell2location preview and adds its abundance colorbar;
 - updates workflow channels, module metadata, MultiQC assembly and user-facing
   output documentation for the new contracts;
-- lazy-loads spatial images in the assembled MultiQC custom HTML.
+- groups spatial previews in exclusive per-sample panels and assigns image
+  sources on opening, removing them on closing. The Base64 data remains
+  embedded in the standalone MultiQC HTML.
 
 ## Verification status
+
+A report generated with the pipeline's MultiQC 1.35 container and two synthetic
+samples was checked offline in Chromium. Both panels started closed with no
+active image sources. Opening the second panel closed the first and removed
+its image source. Closing and reopening a panel restored its own preview.
 
 The production report was inspected statically to quantify report size,
 embedded image payloads and decoded pixel buffers. Existing representative

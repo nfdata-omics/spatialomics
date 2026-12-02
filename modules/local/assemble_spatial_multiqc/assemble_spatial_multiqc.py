@@ -80,6 +80,8 @@ plot_type: "html"
 """
 
     blocks = [
+        '<details name="spatialomics-sample-previews">',
+        '<summary>Spatial previews</summary>',
         '<div class="spatialomics-sample-report" '
         'style="display:flex;flex-direction:column;gap:1.25rem;">'
     ]
@@ -98,14 +100,33 @@ plot_type: "html"
             f'<h4 style="margin:0;">{escaped_title}</h4>'
             f"{description_html}"
             '<figure style="margin:0;">'
-            f'<img src="{data_uri}" alt="{escaped_alt}" '
+            f'<img data-src="{data_uri}" alt="{escaped_alt}" '
             'loading="lazy" decoding="async" '
             'style="max-width:100%;height:auto;border:1px solid #ddd;" />'
             "</figure>"
             "</section>"
         )
 
-    blocks.append("</div>")
+    blocks.extend(
+        [
+            "</div>",
+            "</details>",
+            """<script>
+(() => {
+    const panel = document.currentScript.previousElementSibling;
+    panel.addEventListener("toggle", () => {
+        for (const image of panel.querySelectorAll("img[data-src]")) {
+            if (panel.open) {
+                image.src = image.dataset.src;
+            } else {
+                image.removeAttribute("src");
+            }
+        }
+    });
+})();
+</script>""",
+        ]
+    )
     return header + "\n".join(blocks) + "\n"
 
 

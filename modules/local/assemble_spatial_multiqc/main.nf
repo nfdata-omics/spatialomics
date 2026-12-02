@@ -39,9 +39,12 @@ id: "spatial_overview_${sample_id}"
 section_name: ${sample_name_yaml}
 plot_type: "html"
 -->
-<div class="spatialomics-sample-report">
-  <p>Stub spatial report for ${prefix}.</p>
-</div>
+<details name="spatialomics-sample-previews">
+  <summary>Spatial previews</summary>
+  <div class="spatialomics-sample-report">
+    <p>Stub spatial report for ${prefix}.</p>
+  </div>
+</details>
 END_HTML
     """
 }
