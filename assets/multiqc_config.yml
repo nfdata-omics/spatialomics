@@ -18,10 +18,10 @@ report_section_order:
     after: spaceranger_metrics_8um
   qc_section:
     order: 3000
-  qc_distributions:
-    order: 30
   qc_metrics:
-    after: qc_distributions
+    order: 30
+  qc_distributions:
+    after: qc_metrics
   cell2location_celltype_composition:
     order: 2600
   cell2location_deconvolution_summary:
@@ -313,7 +313,11 @@ custom_data:
     section_name: "QC distributions"
     description: |
       Distributions of the number of total counts, number of genes and percentage of
-      mitochondrial reads across the samples.
+      mitochondrial reads across the samples. Each panel shows values up to the
+      highest sample-level 99th percentile. Total counts use a logarithmic axis
+      and the percentile is calculated from positive counts. Bar heights use all
+      finite observations per sample as the denominator, including zero total counts
+      and observations beyond the displayed range.
     plot_type: "html"
     pconfig:
       id: "qc_distributions_html"
