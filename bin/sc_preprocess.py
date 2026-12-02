@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
-import csv
 from html import escape
 from inspect import signature
 import json
@@ -597,18 +596,32 @@ def _plot_variance(adata, output):
     plt.close(fig)
 
 
-def _write_pca_scores(adata, output):
+def _multiqc_grouping_columns(obs, grouping_keys, excluded_columns):
+    for column, values in obs.items():
+        if column in excluded_columns:
+            continue
+        observed = values.dropna()
+        distinct = observed.nunique()
+        if not 2 <= distinct <= 20:
+            continue
+        if column in grouping_keys or pd.api.types.is_bool_dtype(values):
+            yield column
+        elif distinct < len(observed) and not pd.to_numeric(observed, errors="coerce").notna().all():
+            yield column
+
+
+def _write_pca_scores(adata, output, multiqc=False, grouping_keys=(), excluded_columns=()):
     coords = adata.obsm["X_pca"]
     scores = pd.DataFrame(coords, index=adata.obs_names, columns=[f"PC{i + 1}" for i in range(coords.shape[1])])
-    metadata = adata.obs.copy(deep=False)
+    metadata = adata.obs
+    if multiqc:
+        metadata = metadata[list(_multiqc_grouping_columns(metadata, grouping_keys, excluded_columns))]
+    metadata = metadata.copy(deep=False)
     for column, values in metadata.items():
         if pd.api.types.is_bool_dtype(values):
             metadata[column] = values.map({True: "TRUE", False: "FALSE"})
     table = pd.concat([scores, metadata], axis=1)
-    try:
-        table.to_csv(output, sep="\t", index_label="samples", na_rep="NA", quoting=csv.QUOTE_NONE, quotechar=None)
-    except csv.Error as exc:
-        raise ValueError("PCA scores require sample IDs and metadata without tabs or line breaks") from exc
+    table.to_csv(output, sep="\t", index_label="samples", na_rep="NA")
 
 
 def _path_for_mode(pattern, name, multiple):
@@ -657,6 +670,15 @@ def run_pca(data, args, mods):
         p = _path_for_mode(args.plot_scores, name, len(mods) > 1)
         if p:
             _write_pca_scores(work, p)
+        p = _path_for_mode(args.multiqc_scores, name, len(mods) > 1)
+        if p:
+            _write_pca_scores(
+                work,
+                p,
+                multiqc=True,
+                grouping_keys=args.multiqc_grouping_key,
+                excluded_columns=args.multiqc_excluded_column,
+            )
         p = _path_for_mode(args.explained_variance, name, len(mods) > 1)
         if p:
             ratios = np.asarray(adata.uns["pca"]["variance_ratio"], dtype=float)
@@ -968,6 +990,11 @@ def build_parser():
             sub.add_argument("--variance-plot", help="PCA explained-variance PDF; for multimodal include {modality}")
             sub.add_argument("--scores", help="Tab-separated PCA coordinates and observation metadata; for multimodal include {modality}")
             sub.add_argument("--plot-scores", help="Tab-separated PCA scores for computed observations; for multimodal include {modality}")
+            sub.add_argument("--multiqc-scores", help="PCA scores with candidate grouping columns for MultiQC; for multimodal include {modality}")
+            sub.add_argument("--multiqc-grouping-key", action="append", default=[],
+                             help="Column name to preserve as a categorical grouping key, even when its text looks numeric")
+            sub.add_argument("--multiqc-excluded-column", action="append", default=[],
+                             help="Observation column to exclude from MultiQC PCA scores")
             sub.add_argument("--explained-variance", help="Tab-separated explained variance percentages; for multimodal include {modality}")
             sub.add_argument("--color", default="sample")
         if cmd == "neighbors":
@@ -1020,7 +1047,11 @@ def main(argv=None):
             "cell-cycle": run_cell_cycle,
         }
         dispatch[args.command](data, args, mods)
-        write_dataset(data, args.output)
+        from anndata import settings
+
+        # Preserve nullable text already present in the input AnnData or MuData.
+        with settings.override(allow_write_nullable_strings=True):
+            write_dataset(data, args.output)
     except (ValueError, KeyError, FileNotFoundError) as exc:
         LOG.error("%s", exc)
         return 1

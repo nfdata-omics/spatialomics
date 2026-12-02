@@ -16,6 +16,7 @@ include { completionEmail           } from '../../nf-core/utils_nfcore_pipeline'
 include { completionSummary         } from '../../nf-core/utils_nfcore_pipeline'
 include { UTILS_NFCORE_PIPELINE     } from '../../nf-core/utils_nfcore_pipeline'
 include { UTILS_NEXTFLOW_PIPELINE   } from '../../nf-core/utils_nextflow_pipeline'
+include { READ_SAMPLE_METADATA      } from '../../../modules/local/read_sample_metadata/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -32,6 +33,7 @@ workflow PIPELINE_INITIALISATION {
     nextflow_cli_args //   array: List of positional nextflow CLI args
     outdir            //  string: The output directory where the results will be saved
     input             //  string: Path to input samplesheet
+    sample_metadata   //  string: Optional sample-level annotation sheet
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
@@ -94,6 +96,18 @@ workflow PIPELINE_INITIALISATION {
     def samplesheet_list = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
     warnPrecomputedRegistrationAssumption(samplesheet_list)
 
+    if (sample_metadata) {
+        def sample_ids = samplesheet_list.collect { it[0].id }.unique()
+        READ_SAMPLE_METADATA(file(sample_metadata, checkIfExists: true), sample_ids)
+        ch_sample_metadata = READ_SAMPLE_METADATA.out.annotations.flatMap { annotations ->
+            new groovy.json.JsonSlurper().parseText(annotations.text).collect { id, row ->
+                [id, new LinkedHashMap(row)]
+            }
+        }
+    } else {
+        ch_sample_metadata = channel.empty()
+    }
+
     channel
         .fromList(samplesheet_list)
         .filter { _meta, fastq_1, _fastq_2, _spaceranger, _roi_annotations -> fastq_1 }
@@ -152,6 +166,7 @@ workflow PIPELINE_INITIALISATION {
     samplesheet      = ch_samplesheet
     spaceranger_outs = ch_spaceranger_outs
     roi_annotations  = ch_roi_annotations
+    sample_metadata_rows = ch_sample_metadata
     versions         = ch_versions
 }
 

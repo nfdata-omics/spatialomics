@@ -54,6 +54,24 @@ For the CytAssist-enabled FASTQ inputs considered here, `cytaimage` is required.
 
 For each sample with a microscopy image, the pipeline extracts a crop containing the Visium capture area together with a TSV recording both the original Visium bounds and the effective crop bounds in full-resolution coordinates. Use `--capture_area_image_padding` to add full-resolution pixels around each side of the crop; the default is `0`. Padding is clamped to the source-image boundaries and does not change the bounds used for segmentation. The exported crop is downsampled by `--capture_area_image_downsample_factor`, which defaults to `4` and therefore produces an image approximately one quarter as wide and one quarter as high; use `1` to retain the original crop dimensions. Registration and overview plots use a separate adaptive preview whose longest side is limited by `--microscopy_preview_max_dimension`, which defaults to `2000`; this does not affect the full-resolution microscopy layer. The TSV also records the output dimensions and effective scales needed to map annotations back to the source image. Set `--save_capture_area_image false` to omit the crop and coordinate TSV from the published results without skipping their generation. Extraction is independent of `--skip_segmentation`.
 
+### Optional sample metadata
+
+Pass `--sample_metadata metadata.csv` (or a `.tsv` file) to add descriptive
+columns to ROI pseudobulk and Bin2Cell datasets. The first header must be
+`sample_id` and must match `sample` in the samplesheet exactly, including
+leading zeros. Include one row for every distinct spatial sample, even if it
+has no ROI or Bin2Cell output. Rows for other samples are ignored. Column
+names and sample IDs must be unique and non-empty. Empty attribute fields
+represent missing values. Output columns include the `metadata_` prefix,
+for example `metadata_patient_id` and `metadata_tissue`.
+
+```csv
+sample_id,patient_id,tissue
+001,P01,tumour
+002,P01,adjacent
+003,,
+```
+
 ### Optional Cell2location deconvolution
 
 Provide `--single_cell_reference_h5ad` to enable Cell2location deconvolution; no

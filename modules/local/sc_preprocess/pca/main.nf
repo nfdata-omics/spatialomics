@@ -8,6 +8,8 @@ process SC_PREPROCESS_PCA {
     input:
     tuple val(meta), path(h5ad, stageAs: 'input/*', arity: '1')
     val color
+    val(grouping_keys)
+    val(excluded_grouping_columns)
 
     output:
     tuple val(meta), path("${meta.id}.pca.h5ad"), emit: h5ad
@@ -19,7 +21,13 @@ process SC_PREPROCESS_PCA {
 
     script:
     def args = task.ext.args ?: ''
-    def quoted_color = color.toString().replace("'", "'\"'\"'")
+    def shell_quote = { value -> "'${value.toString().replace("'", "'\"'\"'")}'" }
+    def grouping_args = grouping_keys
+        .collect { column -> "--multiqc-grouping-key=${shell_quote.call(column)}" }
+        .join(' ')
+    def exclusion_args = excluded_grouping_columns
+        .collect { column -> "--multiqc-excluded-column=${shell_quote.call(column)}" }
+        .join(' ')
     """
     NUMBA_CACHE_DIR=\$(mktemp -d "\$PWD/.numba-cache.XXXXXX")
     export NUMBA_CACHE_DIR
@@ -31,11 +39,13 @@ process SC_PREPROCESS_PCA {
         ${args} \\
         --input "${h5ad}" \\
         --output "${meta.id}.pca.h5ad" \\
-        --color='${quoted_color}' \\
+        --color=${shell_quote.call(color)} \\
+        ${grouping_args} \\
+        ${exclusion_args} \\
         --plot "${meta.id}.pca.pdf" \\
         --variance-plot "${meta.id}.pca_variance.pdf" \\
         --scores "${meta.id}.pca_scores.txt" \\
-        --plot-scores "multiqc/${meta.id}.pca_scores.txt" \\
+        --multiqc-scores "multiqc/${meta.id}.pca_scores.txt" \\
         --explained-variance "${meta.id}.pca_explained_variance.txt"
     """
 

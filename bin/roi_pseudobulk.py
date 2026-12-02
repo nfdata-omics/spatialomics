@@ -13,7 +13,6 @@ import pandas as pd
 from scipy import sparse
 from shapely import STRtree, points
 
-
 NULLABLE_ANNOTATIONS = {"slide", "area", "classification_name"}
 
 
@@ -110,12 +109,6 @@ def aggregate(args, sample):
     for key in ("slide", "area"):
         if key in sample:
             obs[key] = pd.array([sample[key]] * len(obs), dtype="string")
-    for key, value in sdata.attrs.get("roi_sample_metadata", {}).items():
-        if value is not None and not isinstance(value, str):
-            value = json.dumps(value, sort_keys=True, separators=(",", ":"))
-        # Escape path separators for HDF5 while keeping ordinary metadata keys readable.
-        column = "sample_metadata." + key.replace("%", "%25").replace("/", "%2F")
-        obs[column] = pd.array([value] * len(obs), dtype="string")
     uns = {
         "source_matrix": table_path.as_posix(),
         "bin_size_um": int(resolution[1]),
@@ -153,9 +146,8 @@ def combine(args):
 
     # Outer join retains all observation columns. Gene sets were checked above.
     combined = ad.concat(list(samples.values()), join="outer", merge="first", uns_merge="unique")
-    for key in combined.obs:
-        if key in NULLABLE_ANNOTATIONS or key.startswith("sample_metadata."):
-            combined.obs[key] = combined.obs[key].astype("string")
+    for key in NULLABLE_ANNOTATIONS.intersection(combined.obs):
+        combined.obs[key] = combined.obs[key].astype("string")
     combined.write_h5ad(args.output)
     if args.export_tsv:
         export_tsv(combined, args.output)

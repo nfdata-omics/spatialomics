@@ -23,6 +23,14 @@
                     "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row.",
                     "fa_icon": "fas fa-file-csv"
                 },
+                "sample_metadata": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "\\.([cC][sS][vV]|[tT][sS][vV])$",
+                    "description": "Optional CSV or TSV of sample-level annotations for ROI pseudobulk and Bin2Cell.",
+                    "help_text": "The first column must be sample_id, matching sample in the spatial samplesheet. Include one row per sample in the run. Empty attribute fields are treated as missing."
+                },
                 "outdir": {
                     "type": "string",
                     "format": "directory-path",

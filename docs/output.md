@@ -99,14 +99,21 @@ The sparse AnnData matrix contains integer UMI sums from bins retained by Space 
 
 Overlapping ROIs count their shared bins independently. The observation annotations report included bins, shared bins, total UMIs, classification, and available sample covariates. ROIs without measured bins have zero counts and `roi_status = no_bins`.
 
-QuPath image metadata supplied as a top-level `sample_metadata` object in the ROI GeoJSON is stored in the annotated SpatialData and exposed in AnnData as `sample_metadata.<key>` columns. Numeric, Boolean, and structured metadata values are represented as JSON text in AnnData. Missing values remain missing. Column names encode `%` and `/` as `%25` and `%2F`, respectively.
+Attributes from `--sample_metadata` appear in `obs` in the ROI pseudobulk
+and Bin2Cell H5ADs and in the ROI annotation TSV. Values are stored as text,
+with empty fields treated as missing. Imported columns use the `metadata_`
+prefix, as in `metadata_patient_id` and `metadata_tissue`. Column names encode
+`%` as `%25` and `/` as `%2F` for H5AD storage.
 
 Before normalization and PCA, the combined dataset is checked against
 `--roi_pseudobulk_min_counts`, the inclusive minimum UMI count per ROI. The
 default of `0` retains all ROIs. The files `pseudobulk/pseudobulk.qc_gex.pdf`
 and `pseudobulk/pseudobulk.qc.html` report QC for all ROIs together. MultiQC
 includes the ROI QC summary table and interactive outcomes alongside the
-PCA results.
+PCA results. The published PCA H5AD and scores retain the annotations.
+The PCA scores supplied to MultiQC contain the plotted ROIs and offer
+candidate grouping columns with 2 to 20 observed labels. ROI identifiers,
+numeric measurements, and free text without repeated labels are excluded.
 
 [ROI pseudobulk specification](development/roi_pseudobulk.md)
 

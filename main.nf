@@ -34,6 +34,7 @@ workflow NFDATAOMICS_SPATIALOMICS {
     samplesheet // channel: samplesheet read in from --input
     spaceranger_outs // channel: spaceranger output paths read in from --input
     roi_annotations // channel: optional per-sample ROI GeoJSON files
+    sample_metadata_rows // channel: per-sample annotation rows keyed by sample ID
 
     main:
 
@@ -78,6 +79,7 @@ workflow NFDATAOMICS_SPATIALOMICS {
         ch_validated_samplesheet,
         spaceranger_outs,
         roi_annotations,
+        sample_metadata_rows,
         PREPARE_REF.out.spaceranger_index.collect(),
         PREPARE_REF.out.versions,
         ch_probeset,
@@ -110,6 +112,7 @@ workflow {
         args,
         params.outdir,
         params.input,
+        params.sample_metadata,
         params.help,
         params.help_full,
         params.show_hidden
@@ -121,7 +124,8 @@ workflow {
     NFDATAOMICS_SPATIALOMICS (
         PIPELINE_INITIALISATION.out.samplesheet,
         PIPELINE_INITIALISATION.out.spaceranger_outs,
-        PIPELINE_INITIALISATION.out.roi_annotations
+        PIPELINE_INITIALISATION.out.roi_annotations,
+        PIPELINE_INITIALISATION.out.sample_metadata_rows
     )
 
     //

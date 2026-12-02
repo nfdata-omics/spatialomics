@@ -71,12 +71,6 @@ def read_annotations(path, sample_id):
     if payload.get("type") != "FeatureCollection":
         raise ValueError("ROI annotations must be a GeoJSON FeatureCollection")
 
-    sample_metadata = payload.get("sample_metadata")
-    if "sample_metadata" in payload and not isinstance(sample_metadata, dict):
-        raise ValueError(f"Sample {sample_id!r}: sample_metadata in {path} must be a JSON object")
-    if sample_metadata and "sample_id" in sample_metadata and sample_metadata["sample_id"] != sample_id:
-        raise ValueError(f"Sample {sample_id!r}: sample_metadata.sample_id in {path} disagrees with the samplesheet")
-
     records = []
     geometries = []
     for index, feature in enumerate(payload.get("features", []), start=1):
@@ -116,7 +110,7 @@ def read_annotations(path, sample_id):
     if annotations["roi_id"].duplicated().any():
         duplicates = annotations.loc[annotations["roi_id"].duplicated(), "roi_id"].unique()
         raise ValueError(f"Sample {sample_id!r}: duplicate ROI IDs in {path}: {', '.join(duplicates[:5])}")
-    return annotations, sample_metadata
+    return annotations
 
 
 def transform_annotations(annotations, bounds):
@@ -227,7 +221,7 @@ def save_plot(annotations, image_path, output_path):
 
 def run(args):
     bounds = read_bounds(args.bounds)
-    local_annotations, sample_metadata = read_annotations(args.roi_annotations, args.sample_id or args.sample_name)
+    local_annotations = read_annotations(args.roi_annotations, args.sample_id or args.sample_name)
     minx, miny, maxx, maxy = local_annotations.total_bounds
     if minx < 0 or miny < 0 or maxx > bounds["output_width"] or maxy > bounds["output_height"]:
         print(
@@ -250,8 +244,6 @@ def run(args):
         transformations={args.sample_name: Identity()},
     )
     sdata.attrs["roi_zarr_downsample_factor"] = bounds["zarr_downsample_factor"]
-    if sample_metadata is not None:
-        sdata.attrs["roi_sample_metadata"] = sample_metadata
 
     if args.output_zarr.exists():
         if args.output_zarr.is_dir():

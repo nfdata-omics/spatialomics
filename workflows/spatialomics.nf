@@ -29,6 +29,7 @@ include { EXTRACT_FINAL_SPATIALDATA   } from '../modules/local/extract_final_spa
 include { SPATIAL_IMAGE_REPORTS       } from '../modules/local/spatial_image_reports/main'
 include { ASSEMBLE_SPATIAL_MULTIQC    } from '../modules/local/assemble_spatial_multiqc/main'
 include { BIN2CELL                    } from '../modules/local/bin2cell/main'
+include { ANNOTATE_ANNDATA as ANNOTATE_ROI_PSEUDOBULK; ANNOTATE_ANNDATA as ANNOTATE_BIN2CELL } from '../modules/local/annotate_anndata/main'
 
 include { PREPARE_FASTQ          } from '../subworkflows/local/prepare_fastq'
 include { PSEUDOBULK_PREPROCESS  } from '../subworkflows/local/pseudobulk_preprocess'
@@ -50,6 +51,7 @@ workflow SPATIALOMICS {
     ch_samplesheet        // channel: samplesheet read in from --input
     ch_spaceranger_outs   // channel: spaceranger output paths read in from --input
     ch_roi_annotations    // channel: optional per-sample ROI GeoJSON files
+    ch_sample_metadata    // channel: [sample ID, sample-level annotations]
     ch_spaceranger_index  // value channel: prepared Space Ranger index
     ch_reference_versions // channel: software versions from reference preparation
     ch_probeset           // value channel: path(probeset) (optional)
@@ -324,14 +326,26 @@ workflow SPATIALOMICS {
         IMPORT_ROI_ANNOTATIONS.out.archive,
         params.roi_pseudobulk_bin_size
     )
-    COMBINE_ROI_PSEUDOBULK(ROI_PSEUDOBULK.out.h5ad.collect { _meta, h5ad -> h5ad })
+    ch_roi_pseudobulk = ROI_PSEUDOBULK.out.h5ad
+    if (params.sample_metadata) {
+        ANNOTATE_ROI_PSEUDOBULK(
+            ch_roi_pseudobulk
+                .map { meta, h5ad -> [meta.id, meta, h5ad] }
+                .join(ch_sample_metadata)
+                .map { _id, meta, h5ad, attrs -> [meta, h5ad, attrs] }
+        )
+        ch_roi_pseudobulk = ANNOTATE_ROI_PSEUDOBULK.out.h5ad
+    }
+    COMBINE_ROI_PSEUDOBULK(ch_roi_pseudobulk.collect(sort: true) { _meta, h5ad -> h5ad })
 
     // Downstream analysis of the pseudobulk dataset
     PSEUDOBULK_PREPROCESS(
         COMBINE_ROI_PSEUDOBULK.out.h5ad.map { h5ad -> [["id": "pseudobulk"], h5ad] },
         params.roi_pseudobulk_min_counts,
         channel.value(""),
-        "classification_name"
+        "classification_name",
+        ['sample_id', 'metadata_patient_id', 'classification_name', 'slide', 'area', 'roi_status'],
+        ['roi_id', 'obs_id']
     )
     ch_multiqc_files = ch_multiqc_files.mix(PSEUDOBULK_PREPROCESS.out.multiqc_html.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.multiqc_table.map { _meta, path -> path })
@@ -479,6 +493,14 @@ workflow SPATIALOMICS {
         params.bin2cell_bin_size,
         params.bin2cell_volume_ratio
     )
+    if (params.sample_metadata) {
+        ANNOTATE_BIN2CELL(
+            BIN2CELL.out.h5ad
+                .map { meta, h5ad -> [meta.id, meta, h5ad] }
+                .join(ch_sample_metadata)
+                .map { _id, meta, h5ad, attrs -> [meta, h5ad, attrs] }
+        )
+    }
     ch_versions = ch_versions.mix(BIN2CELL.out.versions.first())
     ch_multiqc_files = ch_multiqc_files.mix(BIN2CELL.out.summary.collect{ _meta, path -> path })
 
@@ -541,7 +563,7 @@ workflow SPATIALOMICS {
     emit:
     multiqc_report    = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html
     final_spatialdata = ch_final_zarr                           // channel: [ val(meta), path(zarr) ]
-    roi_pseudobulk    = ROI_PSEUDOBULK.out.h5ad.map { _meta, h5ad -> h5ad }.mix(COMBINE_ROI_PSEUDOBULK.out.h5ad)
+    roi_pseudobulk    = ch_roi_pseudobulk.map { _meta, h5ad -> h5ad }.mix(COMBINE_ROI_PSEUDOBULK.out.h5ad)
     versions          = ch_versions                                                   // channel: [ path(versions.yml) ]
 }
 
