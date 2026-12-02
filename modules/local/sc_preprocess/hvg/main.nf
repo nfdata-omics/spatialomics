@@ -11,6 +11,8 @@ process SC_PREPROCESS_HVG {
 
     output:
     tuple val(meta), path("${meta.id}.hvg.h5ad"), emit: h5ad
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/muon-sc_rnaseq:v1.0.3'),
+        emit: versions_container, topic: versions
 
     script:
     def args = task.ext.args ?: ''

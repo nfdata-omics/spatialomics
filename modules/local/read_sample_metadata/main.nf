@@ -9,6 +9,8 @@ process READ_SAMPLE_METADATA {
 
     output:
     path 'annotations.json', emit: annotations
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/spatialdata:v0.7.2'),
+        emit: versions_container, topic: versions
 
     script:
     def delimiter = sheet.name.toLowerCase(java.util.Locale.ROOT).endsWith('.tsv') ? 'tab' : 'comma'

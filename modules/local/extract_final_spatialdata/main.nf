@@ -9,6 +9,8 @@ process EXTRACT_FINAL_SPATIALDATA {
 
     output:
     tuple val(meta), path("*.zarr", type: 'dir', arity: '1'), emit: zarr
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/spatialdata:v0.7.2'),
+        emit: versions_container, topic: versions
 
     script:
     """

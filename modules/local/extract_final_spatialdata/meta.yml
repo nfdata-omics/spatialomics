@@ -25,3 +25,24 @@ output:
           type: directory
           description: Final unpacked SpatialData Zarr store
           pattern: "*.zarr"
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process that emitted the version.
+      - container:
+          type: string
+          description: The runtime environment type.
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The container image declared by the module.
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process that emitted the version.
+      - container:
+          type: string
+          description: The runtime environment type.
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The container image declared by the module.

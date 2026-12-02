@@ -8,6 +8,8 @@ process ANNOTATE_ANNDATA {
 
     output:
     tuple val(meta), path("${h5ad.fileName.fileName}"), emit: h5ad
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/spatialdata:v0.7.2'),
+        emit: versions_container, topic: versions
 
     script:
     def attributes = groovy.json.JsonOutput.toJson(annotations)

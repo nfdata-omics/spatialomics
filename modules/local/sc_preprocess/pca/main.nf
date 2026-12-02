@@ -18,6 +18,8 @@ process SC_PREPROCESS_PCA {
     tuple val(meta), path("${meta.id}.pca_scores.txt"), emit: scores
     tuple val(meta), path("multiqc/${meta.id}.pca_scores.txt"), emit: multiqc_scores
     tuple val(meta), path("${meta.id}.pca_explained_variance.txt"), emit: explained_variance
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/muon-sc_rnaseq:v1.0.3'),
+        emit: versions_container, topic: versions
 
     script:
     def args = task.ext.args ?: ''

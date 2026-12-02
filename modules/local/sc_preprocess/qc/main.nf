@@ -15,6 +15,8 @@ process SC_PREPROCESS_QC {
     tuple val(meta), path("${meta.id}.qc.html"), emit: html
     tuple val(meta), path("${meta.id}_qc_outcomes_mqc.html"), emit: multiqc_html
     tuple val(meta), path("${meta.id}_qc_summary_mqc.json"), emit: multiqc_table
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/muon-sc_rnaseq:v1.0.3'),
+        emit: versions_container, topic: versions
 
     script:
     """
