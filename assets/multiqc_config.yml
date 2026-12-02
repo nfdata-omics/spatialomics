@@ -22,18 +22,26 @@ report_section_order:
     order: 30
   qc_distributions:
     after: qc_metrics
-  cell2location_celltype_composition:
+  deconvolution:
     order: 2600
   cell2location_deconvolution_summary:
-    after: cell2location_celltype_composition
+    order: 10
+  cell2location_celltype_composition:
+    order: 20
   segmentation:
     order: 2500
   segmentation_stats:
-    order: 30
-  bin2cell:
-    order: 2400
+    order: 10
   bin2cell_summary:
+    order: 20
+  roi_pseudobulk:
+    order: 2300
+  roi_pseudobulk_qc_summary:
+    order: 10
+  roi_pseudobulk_qc_outcomes:
     order: 30
+  dim_reduction:
+    order: 2200
   spatial_overview:
     order: 2000
   "nfdata-omics-spatialomics-methods-description":
@@ -119,8 +127,22 @@ sp:
     fn: "*_segmentation_stats.csv"
   bin2cell_summary:
     fn: "*_bin2cell_summary.csv"
+  roi_pseudobulk_qc_summary:
+    fn: "pseudobulk_qc_summary_mqc.json"
+  roi_pseudobulk_qc_outcomes:
+    fn: "pseudobulk_qc_outcomes_mqc.html"
 
 custom_data:
+  roi_pseudobulk_qc_summary:
+    parent_id: roi_pseudobulk
+    parent_name: "ROI pseudobulk"
+    section_name: "Summary"
+
+  roi_pseudobulk_qc_outcomes:
+    parent_id: roi_pseudobulk
+    parent_name: "ROI pseudobulk"
+    section_name: "Quality control"
+
   spaceranger_general_stats:
     plot_type: "generalstats"
     headers:
@@ -388,10 +410,9 @@ custom_data:
 
   segmentation_stats:
     parent_id: segmentation
-    parent_name: "Segmentation Summary"
+    parent_name: "Segmentation and cell aggregation"
     parent_description: |
-      Per-sample segmentation statistics computed from microscopy-derived
-      segmentation masks.
+      Per-sample microscopy segmentation and Visium HD bin-to-cell assignment.
     id: "segmentation_stats"
     section_name: "Segmentation statistics"
     description: |
@@ -516,12 +537,12 @@ custom_data:
         description: "Ninety-fifth percentile segment area within the Visium capture area, reported in full-resolution pixels."
 
   bin2cell_summary:
-    parent_id: bin2cell
-    parent_name: "Bin2Cell"
+    parent_id: segmentation
+    parent_name: "Segmentation and cell aggregation"
     parent_description: |
-      Summary of Visium HD bin-to-cell aggregation using segmentation labels.
+      Per-sample microscopy segmentation and Visium HD bin-to-cell assignment.
     id: "bin2cell_summary"
-    section_name: "Bin2Cell summary"
+    section_name: "Bin2Cell"
     description: |
       Per-sample Bin2Cell assignment statistics. Assigned bins are bins matched
       to an expanded segmentation label before cell-level aggregation.

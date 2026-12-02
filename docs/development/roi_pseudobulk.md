@@ -135,10 +135,11 @@ coordinates for excluded ROIs.
 
 Pool all combined ROIs into one group for QC reporting and retain sample IDs
 as provenance. Publish the GEX distributions PDF and interactive HTML under
-`pseudobulk/`. Include the ROI QC summary table and interactive outcomes in
-MultiQC alongside the PCA outputs. QC reports cover all evaluated ROIs. The
-MultiQC PCA plot uses only ROIs with computed coordinates, while the published
-scores retain every ROI.
+`pseudobulk/`. Under **ROI pseudobulk**, MultiQC shows **Summary** (QC table)
+and **Quality control** (interactive QC outcomes). The separate
+**Dimensionality Reduction** section follows with the interactive PCA plot.
+QC reports cover all evaluated ROIs. The MultiQC PCA plot uses only ROIs with
+computed coordinates, while the published scores retain every ROI.
 
 ## Interpretation
 

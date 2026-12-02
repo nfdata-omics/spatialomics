@@ -1034,7 +1034,9 @@ def main():
     )
     with composition_path.open("w", encoding="utf-8") as handle:
         handle.write("# id: 'cell2location_celltype_composition'\n")
-        handle.write("# section_name: 'Cell2location cell-type composition'\n")
+        handle.write("# parent_id: 'deconvolution'\n")
+        handle.write("# parent_name: 'Deconvolution'\n")
+        handle.write("# section_name: 'Cell-type composition'\n")
         handle.write(
             "# description: 'Whole-slide cell-type fractions calculated from "
             f"posterior {args.abundance_statistic} abundance.'\n"
@@ -1055,7 +1057,9 @@ def main():
     summary_path = Path(f"{prefix}_deconvolution_summary_{args.abundance_statistic}_mqc.tsv")
     with summary_path.open("w", encoding="utf-8") as handle:
         handle.write("# id: 'cell2location_deconvolution_summary'\n")
-        handle.write("# section_name: 'Cell2location deconvolution summary'\n")
+        handle.write("# parent_id: 'deconvolution'\n")
+        handle.write("# parent_name: 'Deconvolution'\n")
+        handle.write("# section_name: 'Summary'\n")
         handle.write(
             "# description: 'Summary statistics calculated from posterior "
             f"{args.abundance_statistic} abundance.'\n"

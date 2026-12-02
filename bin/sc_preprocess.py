@@ -401,13 +401,11 @@ def write_qc_reports(data, args, mods, samples):
                                  f'<title>{title}</title><body>{view}</body></html>\n', encoding="utf-8")
         if args.multiqc_html:
             args.multiqc_html.write_text(
-                f"<!--\nid: {report_id}_outcomes\nsection_name: {title} outcomes\n-->\n"
-                + view + "\n", encoding="utf-8",
+                f"<!--\nid: {report_id}_outcomes\n-->\n{view}\n", encoding="utf-8",
             )
     if args.multiqc_table:
         table = {
             "id": f"{report_id}_summary",
-            "section_name": f"{title} summary",
             "plot_type": "table",
             "pconfig": {"id": f"{report_id}_summary_table", "title": f"{title} summary"},
             "data": {sample: row for sample, (row, _) in summaries.items()},
