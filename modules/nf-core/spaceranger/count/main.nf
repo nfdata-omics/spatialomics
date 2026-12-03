@@ -2,7 +2,7 @@ process SPACERANGER_COUNT {
     tag "$meta.id"
     label 'process_high', 'process_high_memory'
 
-    container "nf-core/spaceranger:3.1.3"
+    container "quay.io/nf-core/spaceranger:9c5e7dc93c32448e"
 
     input:
     tuple val(meta), path("fastqs/${meta.id}_S1_L001_R?_001.fastq.gz")
