@@ -29,11 +29,11 @@ def collect_qc_metrics_files(metrics_files, output_file):
     # Read all the metrics csv file with Pandas and store them in a list of DataFrames
     dfs = []
     for file in metrics_files:
-        df = pd.read_csv(file)
+        df = pd.read_csv(file, converters={"Sample": str})
         dfs.append(df)
 
-    # Concatenate all DataFrames
-    combined = pd.concat(dfs, ignore_index=True)
+    # Keep the summary independent of the order in which samples finish.
+    combined = pd.concat(dfs, ignore_index=True).sort_values("Sample")
 
     # Save to a single CSV file
     combined.to_csv(output_file, index=False)

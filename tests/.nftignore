@@ -19,3 +19,7 @@ count/**variance.csv
 count/*/feature_slice.h5
 count/*.zarr.tar.gz
 bin2cell/*_bin2cell_cells.h5ad
+annotation_inputs/*_visium_capture_area.ome.tif
+pseudobulk/pseudobulk.pca.pdf
+pseudobulk/pseudobulk.pca_variance.pdf
+pseudobulk/pseudobulk.qc_gex.pdf
