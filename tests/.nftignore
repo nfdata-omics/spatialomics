@@ -23,3 +23,7 @@ annotation_inputs/*_visium_capture_area.ome.tif
 pseudobulk/pseudobulk.pca.pdf
 pseudobulk/pseudobulk.pca_variance.pdf
 pseudobulk/pseudobulk.qc_gex.pdf
+pseudobulk/pseudobulk.pca_scores.txt
+pseudobulk/pseudobulk.pca.h5ad
+spatialdata/*.zarr/tables/square_016um/obs/{n_genes_by_counts,pct_counts_mt,total_counts}_{log,z}/c/**
+spatialdata/*.zarr/shapes/*_capture_area/shapes.parquet
