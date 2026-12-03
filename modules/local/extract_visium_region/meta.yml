@@ -1,0 +1,102 @@
+name: extract_visium_region
+description: Compute Visium capture-area bounds and extract a downsampled microscopy image for annotation
+keywords:
+  - spatialdata
+  - spatial transcriptomics
+  - visium hd
+  - microscopy
+  - bounds
+  - crop
+tools:
+  - spatialdata:
+      description: |
+        SpatialData is a data framework for storing and manipulating spatial omics data.
+      homepage: https://spatialdata.scverse.org/
+      documentation: https://spatialdata.scverse.org/
+      licence: ["BSD-3-Clause"]
+  - tifffile:
+      description: |
+        tifffile reads and writes TIFF, BigTIFF, OME-TIFF, and related image formats.
+      homepage: https://github.com/cgohlke/tifffile
+      documentation: https://iridescent.ink/tifffile/tifffile.html
+      licence: ["BSD-3-Clause"]
+  - zarr:
+      description: |
+        Zarr provides chunked access to tiled TIFF pixel data through tifffile.
+      homepage: https://zarr.dev/
+      documentation: https://zarr.readthedocs.io/
+      licence: ["MIT"]
+  - scikit-image:
+      description: Image processing algorithms for Python
+      homepage: https://scikit-image.org/
+      documentation: https://scikit-image.org/docs/stable/
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. [ id:'NFG021_002' ]
+    - zarr_archive:
+        type: file
+        description: Archived SpatialData Zarr input
+        pattern: "*.zarr.tar.gz"
+    - microscopy_image:
+        type: file
+        description: Full-resolution grayscale or RGB TIFF microscopy image
+        pattern: "*.{tif,tiff,btf}"
+  - zarr_downsample_factor:
+      type: number
+      description: Downsampling factor between TIFF image coordinates and the zarr coordinate system
+  - crop_padding:
+      type: integer
+      description: Full-resolution pixels added around each side of the capture-area crop
+  - crop_downsample_factor:
+      type: integer
+      description: Factor by which both dimensions of the output crop are reduced
+output:
+  bounds:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information.
+            e.g. [ id:'NFG021_002' ]
+      - "*_visium_bounds.tsv":
+          type: file
+          description: Full-resolution Visium and crop bounds plus complete crop-to-SpatialData coordinate transformation
+          pattern: "*_visium_bounds.tsv"
+  crop:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information.
+            e.g. [ id:'NFG021_002' ]
+      - "*_visium_capture_area.ome.tif":
+          type: file
+          description: Padded and downsampled microscopy crop containing the Visium capture area
+          pattern: "*_visium_capture_area.ome.tif"
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
+containers:
+  docker:
+    linux/amd64:
+      name: docker.io/nfdata/spatialdata:v0.7.2

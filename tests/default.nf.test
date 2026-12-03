@@ -26,7 +26,31 @@ nextflow_pipeline {
                     stable_path,
                     // All files with stable contents
                     stable_content
-                ).match() }
+                ).match() },
+                {
+                    def projection = '''
+import csv
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8", newline="") as source:
+    table = csv.DictReader(source, delimiter="\\t")
+    components = [name for name in table.fieldnames if re.fullmatch(r"PC[1-9][0-9]*", name)]
+    if not components:
+        raise ValueError("No PCA score columns found")
+    columns = ["samples", *components]
+    rows = sorted(tuple(row[name] for name in columns) for row in table)
+
+writer = csv.writer(sys.stdout, delimiter="\\t", lineterminator="\\n")
+writer.writerow(columns)
+writer.writerows(rows)
+'''
+                    def scoresFile = "$outputDir/pseudobulk/pseudobulk.pca_scores.txt".toString()
+                    def check = new ProcessBuilder('python3', '-c', projection, scoresFile).redirectErrorStream(true).start()
+                    def scores = check.inputStream.getText('UTF-8')
+                    assert check.waitFor() == 0 : scores
+                    assert snapshot(scores.readLines()).match('pseudobulk.pca_scores')
+                }
             )
         }
     }

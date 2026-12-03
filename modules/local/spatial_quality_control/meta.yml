@@ -1,0 +1,82 @@
+name: spatial_quality_control
+description: Annotate the selected Visium HD bins with quality-control metrics and emit the annotated SpatialData archive
+keywords:
+  - spatialdata
+  - quality control
+  - visium hd
+tools:
+  - spatialdata:
+      description: SpatialData is a data framework for storing and manipulating spatial omics data.
+      homepage: https://spatialdata.scverse.org/
+      documentation: https://spatialdata.scverse.org/
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: Sample metadata containing the sample ID
+    - zarr_archive:
+        type: file
+        description: Archived raw SpatialData Zarr
+        pattern: "*.zarr.tar.gz"
+  - resolution:
+      type: string
+      description: Visium HD bin resolution used for quality control
+  - min_counts:
+      type: integer
+      description: Minimum total counts for retaining a bin
+  - min_genes:
+      type: integer
+      description: Minimum detected genes for retaining a bin
+  - max_mt:
+      type: number
+      description: Maximum mitochondrial count fraction for retaining a bin
+output:
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
+  archive:
+    - - meta:
+          type: map
+          description: Sample metadata containing the sample ID
+      - "*_qc.zarr.tar":
+          type: file
+          description: QC-annotated SpatialData Zarr archive
+          pattern: "*_qc.zarr.tar"
+  annotated_obs:
+    - - meta:
+          type: map
+          description: Sample metadata containing the sample ID
+      - "*_qc_annotated_obs.csv":
+          type: file
+          description: Per-bin QC annotations
+          pattern: "*_qc_annotated_obs.csv"
+  metrics:
+    - - meta:
+          type: map
+          description: Sample metadata containing the sample ID
+      - "*_qc_metrics.csv":
+          type: file
+          description: Per-sample QC metrics
+          pattern: "*_qc_metrics.csv"
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
+containers:
+  docker:
+    linux/amd64:
+      name: docker.io/nfdata/spatialdata:v0.7.2

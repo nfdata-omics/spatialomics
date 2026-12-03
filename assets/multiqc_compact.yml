@@ -1,0 +1,10 @@
+# Loaded after the standard configuration for the compact report.
+sp:
+  spaceranger_metrics_2um:
+    exclude_fn: "spaceranger_metrics.csv"
+  spaceranger_metrics_8um:
+    exclude_fn: "spaceranger_metrics.csv"
+
+report_section_order:
+  spaceranger_metrics_16um:
+    after: spaceranger_metrics_mapping

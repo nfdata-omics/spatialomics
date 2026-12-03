@@ -1,6 +1,6 @@
 process BIN2CELL {
     tag "$meta.id"
-    label 'process_medium'
+    label 'process_medium', 'process_high_memory'
 
     conda "${moduleDir}/environment.yml"
     container 'quay.io/biocontainers/bin2cell:0.3.4--pyhdfd78af_0'
@@ -14,10 +14,7 @@ process BIN2CELL {
     tuple val(meta), path("*_bin2cell_cells.h5ad"), emit: h5ad
     tuple val(meta), path("*_bin2cell_labels.npz"), emit: labels_npz
     tuple val(meta), path("*_bin2cell_summary.csv"), emit: summary
-    path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
+    tuple val("${task.process}"), val('container'), val('quay.io/biocontainers/bin2cell:0.3.4--pyhdfd78af_0'), emit: versions_container, topic: versions
 
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
@@ -44,9 +41,6 @@ END_SCRIPT
         --output-h5ad "${prefix}_bin2cell_cells.h5ad" \\
         --output-labels-npz "${prefix}_bin2cell_labels.npz" \\
         --output-summary "${prefix}_bin2cell_summary.csv"
-
-    python3 run_bin2cell.py \\
-        --versions-dict "${task.process}" > versions.yml
     """
 
     stub:
@@ -58,10 +52,5 @@ END_SCRIPT
 sample,input_bins,assigned_bins,unassigned_bins,assigned_fraction,unassigned_fraction,segmentation_labels,output_cells,volume_ratio,bin_size
 ${prefix},0,0,0,0.0,0.0,0,0,${volume_ratio},${bin_size}
 END_SUMMARY
-
-    cat > versions.yml <<END_VERSIONS
-"${task.process}":
-    bin2cell: unknown
-END_VERSIONS
     """
 }

@@ -1,9 +1,5 @@
 
-import importlib
-import importlib.metadata
 import argparse
-import sys
-import yaml
 
 import numpy as np
 import pandas as pd
@@ -33,11 +29,11 @@ def collect_qc_metrics_files(metrics_files, output_file):
     # Read all the metrics csv file with Pandas and store them in a list of DataFrames
     dfs = []
     for file in metrics_files:
-        df = pd.read_csv(file)
+        df = pd.read_csv(file, converters={"Sample": str})
         dfs.append(df)
 
-    # Concatenate all DataFrames
-    combined = pd.concat(dfs, ignore_index=True)
+    # Keep the summary independent of the order in which samples finish.
+    combined = pd.concat(dfs, ignore_index=True).sort_values("Sample")
 
     # Save to a single CSV file
     combined.to_csv(output_file, index=False)
@@ -108,75 +104,66 @@ def plot_qc_distributions(
         f.write("</body></html>\n")
 
 
-def nice_bin_width(raw_width, minimum_width=1.0):
-    """Round a raw bin width up to a readable 1/2/5 x 10^n width."""
-    raw_width = max(float(raw_width), minimum_width)
-    exponent = np.floor(np.log10(raw_width))
-    scale = 10**exponent
-    fraction = raw_width / scale
-
-    if fraction <= 1:
-        nice_fraction = 1
-    elif fraction <= 2:
-        nice_fraction = 2
-    elif fraction <= 5:
-        nice_fraction = 5
-    else:
-        nice_fraction = 10
-
-    return nice_fraction * scale
-
-
-def histogram_edges(values, max_bins=100, minimum_bin_width=1.0):
-    """Build shared histogram edges with a capped bin count and minimum bin width."""
-    values = pd.to_numeric(pd.Series(values), errors="coerce").dropna().to_numpy(dtype=float)
-    if values.size == 0:
-        return None
-
-    min_value = float(values.min())
-    max_value = float(values.max())
-    if min_value == max_value:
-        half_width = minimum_bin_width / 2
-        return np.array([min_value - half_width, min_value + half_width], dtype=float)
-
-    target_bins = min(max_bins, max(10, int(np.sqrt(values.size))))
-    bin_width = nice_bin_width((max_value - min_value) / target_bins, minimum_bin_width)
-
-    start = np.floor(min_value / bin_width) * bin_width
-    stop = np.ceil(max_value / bin_width) * bin_width
-    edges = np.arange(start, stop + bin_width, bin_width, dtype=float)
-
-    if edges.size > max_bins + 1:
-        bin_width = nice_bin_width((max_value - min_value) / max_bins, minimum_bin_width)
-        start = np.floor(min_value / bin_width) * bin_width
-        stop = np.ceil(max_value / bin_width) * bin_width
-        edges = np.arange(start, stop + bin_width, bin_width, dtype=float)
-
-    if edges.size < 2:
-        edges = np.array([min_value - minimum_bin_width / 2, min_value + minimum_bin_width / 2])
-
-    return edges
-
-
 def qc_histogram_figure(combined, metric, threshold=None, threshold_label=None):
     """Create an interactive normalized histogram without embedding raw observations."""
     fig = go.Figure()
-    palette = px.colors.qualitative.Plotly
-    edges = histogram_edges(combined[metric])
-    if edges is None:
-        fig.update_layout(title=metric)
+    logarithmic = metric == "total_counts"
+    fig.update_layout(
+        title=metric,
+        xaxis_title=metric,
+        xaxis_type="log" if logarithmic else "linear",
+        yaxis_title="Fraction of observations",
+        barmode="overlay",
+        bargap=0,
+        hovermode="x unified",
+        legend_title_text="Sample",
+    )
+
+    values = pd.to_numeric(combined[metric], errors="coerce")
+    values = values.where(np.isfinite(values))
+    plot_values = values.where(values > 0) if logarithmic else values
+    if not plot_values.notna().any():
+        fig.add_annotation(
+            text="No positive observations" if logarithmic else "No finite observations",
+            x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False,
+        )
         return fig
 
+    lower = plot_values.min()
+    upper = plot_values.groupby(combined["sample"], sort=False).quantile(
+        0.99, interpolation="higher"
+    ).max()
+    target_bins = 2 * min(100, max(10, int(np.sqrt(plot_values.count()))))
+    if lower == upper:
+        # Give a point distribution a visible bar, including at zero on linear axes.
+        if logarithmic:
+            edges = np.array([lower / np.sqrt(10), upper * np.sqrt(10)])
+        else:
+            edges = np.array([max(0, lower - 0.5), upper + 0.5])
+    elif logarithmic:
+        edges = np.geomspace(lower, upper, target_bins + 1)
+    elif metric == "n_genes_by_counts":
+        # Half-integer edges keep each integer gene count entirely in one bin.
+        bin_width = np.ceil((upper - lower + 1) / target_bins)
+        edges = np.append(np.arange(lower - 0.5, upper + 0.5, bin_width), upper + 0.5)
+    else:
+        edges = np.linspace(lower, upper, target_bins + 1)
+
+    fig.update_xaxes(range=np.log10(edges[[0, -1]]) if logarithmic else edges[[0, -1]])
     centers = (edges[:-1] + edges[1:]) / 2
     widths = edges[1:] - edges[:-1]
 
-    for index, (sample, sample_df) in enumerate(combined.groupby("sample", sort=False)):
-        values = pd.to_numeric(sample_df[metric], errors="coerce").dropna().to_numpy(dtype=float)
-        if values.size == 0:
+    palette = px.colors.qualitative.Plotly
+    for index, (sample, sample_values) in enumerate(values.groupby(combined["sample"], sort=False)):
+        sample_values = sample_values.dropna().to_numpy(dtype=float)
+        if sample_values.size == 0:
             continue
 
-        counts, _ = np.histogram(values, bins=edges)
-        fractions = counts / values.size
+        # A padded bin for a point distribution can extend past the percentile.
+        visible_values = sample_values[sample_values <= upper] if lower == upper else sample_values
+        counts, _ = np.histogram(visible_values, bins=edges)
+        # Keep the full finite sample in the denominator, including the hidden tails.
+        fractions = counts / sample_values.size
         customdata = np.column_stack((edges[:-1], edges[1:], counts, fractions))
         color = palette[index % len(palette)]
         fig.add_trace(
@@ -197,78 +184,34 @@ def qc_histogram_figure(combined, metric, threshold=None, threshold_label=None):
             )
         )
 
-    fig.update_layout(
-        title=metric,
-        xaxis_title=metric,
-        yaxis_title="Fraction of observations",
-        barmode="overlay",
-        bargap=0,
-        hovermode="x unified",
-        legend_title_text="Sample",
-    )
-
     if threshold is not None:
-        fig.add_shape(
-            type="line",
-            x0=threshold,
-            x1=threshold,
-            y0=0,
-            y1=1,
-            xref="x",
-            yref="paper",
-            line={"color": "black", "width": 2, "dash": "dash"},
-        )
-        if threshold_label is not None:
-            fig.add_annotation(
-                x=threshold,
-                y=1,
+        in_range = edges[0] <= threshold <= edges[-1]
+        if in_range:
+            fig.add_shape(
+                type="line",
+                x0=threshold,
+                x1=threshold,
+                y0=0,
+                y1=1,
                 xref="x",
                 yref="paper",
-                text=f"{threshold_label} ({threshold:g})",
+                line={"color": "black", "width": 2, "dash": "dash"},
+            )
+        if threshold_label is not None:
+            label = f"{threshold_label} ({threshold:g})"
+            x = np.log10(threshold) if logarithmic and in_range else threshold
+            fig.add_annotation(
+                x=x if in_range else 0.5,
+                y=1,
+                xref="x" if in_range else "paper",
+                yref="paper",
+                text=label if in_range else f"{label} · outside displayed range",
                 showarrow=False,
                 yanchor="bottom",
                 font={"color": "black"},
             )
 
     return fig
-
-
-def versions_yaml(process_name, list_of_libs=None):
-    """
-    Generate YAML formatted string with versions of relevant libraries.
-
-    Parameters
-    ----------
-    process_name : str
-        Process name to use as key in the versions dictionary.
-    list_of_libs : list of str, optional
-        List of specific library names to include in the versions dictionary.
-
-    Returns
-    -------
-    str
-        YAML formatted string containing library versions and Python version.
-    """
-
-    versions = {}
-    versions[process_name] = {}
-
-    versions[process_name]['python'] = f"{sys.version_info.major}" \
-        f".{sys.version_info.minor}.{sys.version_info.micro}"
-
-    for lib in list_of_libs:
-        try:
-            version = importlib.metadata.version(lib)
-        except importlib.metadata.PackageNotFoundError:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, '__version__', 'unknown')
-            except (ImportError, AttributeError):
-                version = None
-        if version is not None:
-            versions[process_name][lib] = version
-
-    return yaml.dump(versions)
 
 
 if __name__ == "__main__":
@@ -278,8 +221,6 @@ if __name__ == "__main__":
                         help="List of QC metrics summary CSV files to collect")
     parser.add_argument("--annotated-obs", nargs="+",
                         help="List of annotated obs summary CSV files to collect")
-    parser.add_argument("--versions-dict", type=str,
-                        help="Return dictionary of versions used by the module and exit")
     parser.add_argument("--min-counts", type=int,
                         help="Minimum counts threshold for spot filtering")
     parser.add_argument("--min-genes", type=int,
@@ -288,25 +229,14 @@ if __name__ == "__main__":
                         help="Maximum mitochondrial counts percentage threshold for spot filtering")
     args = parser.parse_args()
 
-    if args.versions_dict:
+    qc_metrics_csv_files = args.qc_metrics
+    collect_qc_metrics_files(qc_metrics_csv_files, "qc_metrics.csv")
 
-        libs = [
-            "numpy",
-            "pandas",
-            "plotly",
-        ]
-        print(versions_yaml(args.versions_dict, libs))
-
-    else:
-
-        qc_metrics_csv_files = args.qc_metrics
-        collect_qc_metrics_files(qc_metrics_csv_files, "qc_metrics.csv")
-
-        annotated_obs_csv_files = args.annotated_obs
-        plot_qc_distributions(
-            annotated_obs_csv_files,
-            "qc_distributions.html",
-            args.min_counts,
-            args.min_genes,
-            args.max_mt,
-        )
+    annotated_obs_csv_files = args.annotated_obs
+    plot_qc_distributions(
+        annotated_obs_csv_files,
+        "qc_distributions.html",
+        args.min_counts,
+        args.min_genes,
+        args.max_mt,
+    )

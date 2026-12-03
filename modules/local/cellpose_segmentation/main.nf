@@ -1,6 +1,6 @@
 process CELLPOSE_SEGMENTATION {
     tag "$meta.id"
-    label 'process_medium', 'process_gpu', 'process_high_memory'
+    label 'process_medium', 'process_gpu'
 
     container 'docker.io/nfdata/cellpose-cuda:v4.0.8-torch2.10.0-cuda12.1.1'
 
@@ -10,9 +10,6 @@ process CELLPOSE_SEGMENTATION {
     output:
     tuple val(meta), path("*_mask.tif"), emit: mask
     path "versions.yml",   emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+operation=$1
+sample=$2
+
+case "$operation" in
+    pack)
+        store=$3
+        archive=$4
+        if ! tar -caf "$archive" -C "$(dirname -- "$store")" -- "$(basename -- "$store")"; then
+            printf 'Sample %s: failed to pack Zarr store %s into %s\n' "$sample" "$store" "$archive" >&2
+            exit 1
+        fi
+        ;;
+    extract)
+        archive=$3
+        store=${archive##*/}
+        store=${store%.gz}
+        store=${store%.tar}
+        if ! tar -xf "$archive" || [[ ! -d "$store" ]]; then
+            printf 'Sample %s: failed to extract Zarr store %s from %s\n' "$sample" "$store" "$archive" >&2
+            exit 1
+        fi
+        printf '%s\n' "$store"
+        ;;
+    *)
+        printf 'Unknown Zarr archive operation: %s\n' "$operation" >&2
+        exit 1
+        ;;
+esac

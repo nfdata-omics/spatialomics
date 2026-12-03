@@ -1,12 +1,11 @@
 name: spatialdata_augment_with_segmentation
-description: Augment a Visium HD SpatialData object with segmentation and microscopy layers and create per-sample review plots
+description: Assemble the final Visium HD SpatialData with samplesheet microscopy and optional segmentation
 keywords:
   - spatialdata
   - spatial transcriptomics
   - visium hd
   - segmentation
   - microscopy
-  - multiqc
 tools:
   - spatialdata:
       description: |
@@ -14,39 +13,30 @@ tools:
       homepage: https://spatialdata.scverse.org/
       documentation: https://spatialdata.scverse.org/
       licence: ["BSD-3-Clause"]
-  - spatialdata-plot:
-      description: |
-        spatialdata-plot provides plotting utilities for SpatialData objects.
-      homepage: https://spatialdata.scverse.org/projects/plot/
-      documentation: https://spatialdata.scverse.org/projects/plot/
-      licence: ["BSD-3-Clause"]
 input:
   - - meta:
         type: map
         description: |
           Groovy Map containing sample information.
           e.g. [ id:'NFG021_002' ]
-    - zarr_folder:
-        type: directory
-        description: Input Visium HD SpatialData zarr folder
-        pattern: "*.zarr"
-    - segmentation_mask:
+    - zarr_archive:
         type: file
-        description: Memmappable 2D TIFF segmentation mask
-        pattern: "*.tif"
+        description: Archived SpatialData Zarr input
+        pattern: "*.zarr.tar"
     - microscopy_image:
         type: file
-        description: Memmappable 2D TIFF microscopy image
+        description: Full-resolution, single-channel samplesheet microscopy TIFF
         pattern: "*.tif"
-    - crop_areas:
-        type: string
-        description: Optional crop areas as x0:y0:x1:y1[;x0:y0:x1:y1] in sample coordinates
+    - segmentation_mask:
+        type: file
+        description: Optional memmappable 2D TIFF segmentation mask
+        pattern: "*.tif"
   - zarr_downsample_factor:
       type: number
       description: Downsampling factor between TIFF image coordinates and the zarr coordinate system
-  - microscopy_downsample_factor:
+  - microscopy_preview_max_dimension:
       type: integer
-      description: Downsampling factor used to create the downsampled microscopy layer
+      description: Maximum width or height in pixels for the adaptively downsampled microscopy preview layer
   - chunk_size:
       type: integer
       description: Chunk size used for TIFF-backed dask arrays
@@ -59,48 +49,8 @@ output:
             e.g. [ id:'NFG021_002' ]
       - "*_segmentation_microscopy.zarr":
           type: directory
-          description: Optional SpatialData zarr containing added segmentation and microscopy layers
+          description: Final SpatialData Zarr containing microscopy and optional segmentation layers
           pattern: "*_segmentation_microscopy.zarr"
-  registration_plot:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information.
-            e.g. [ id:'NFG021_002' ]
-      - "*_registration_full_slide_mqc.png":
-          type: file
-          description: Full-slide registration overview PNG for the per-sample MultiQC imaging report
-          pattern: "*_registration_full_slide_mqc.png"
-  crop_areas_plot:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information.
-            e.g. [ id:'NFG021_002' ]
-      - "*_crop_areas_downsampled_microscopy_mqc.png":
-          type: file
-          description: Downsampled microscopy PNG with selected crop areas for the per-sample MultiQC imaging report
-          pattern: "*_crop_areas_downsampled_microscopy_mqc.png"
-  segmentation_crop_panels_plot:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information.
-            e.g. [ id:'NFG021_002' ]
-      - "*_segmentation_crop_panels_mqc.png":
-          type: file
-          description: Segmentation crop-panel PNG for the per-sample MultiQC imaging report
-          pattern: "*_segmentation_crop_panels_mqc.png"
-  segmentation_stats:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information.
-            e.g. [ id:'NFG021_002' ]
-      - "*_segmentation_stats.csv":
-          type: file
-          description: One-row segmentation statistics CSV for MultiQC aggregation
-          pattern: "*_segmentation_stats.csv"
   versions_container:
     - - ${task.process}:
           type: string

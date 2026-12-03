@@ -1,0 +1,62 @@
+name: prepare_segmentation_image
+description: Prepare microscopy images as grayscale, uncompressed, contiguous memmappable OME-TIFF files for SpatialData and segmentation
+keywords:
+  - microscopy
+  - tiff
+  - bigtiff
+  - btf
+  - memmap
+  - segmentation
+tools:
+  - tifffile:
+      description: |
+        tifffile reads and writes TIFF, BigTIFF, OME-TIFF, and related image formats.
+      homepage: https://github.com/cgohlke/tifffile
+      documentation: https://iridescent.ink/tifffile/tifffile.html
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. [ id:'NFG021_002' ]
+    - input_image:
+        type: file
+        description: Input microscopy image in TIFF or BigTIFF-compatible format
+        pattern: "*.{btf,tif,tiff}"
+output:
+  tiff:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information.
+            e.g. [ id:'NFG021_002' ]
+      - "*_memmappable.ome.tif":
+          type: file
+          description: Grayscale, uncompressed, contiguous OME-TIFF suitable for segmentation and tifffile.memmap
+          pattern: "*_memmappable.ome.tif"
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image used by the module
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image used by the module
+containers:
+  docker:
+    linux/amd64:
+      name: docker.io/nfdata/spatialdata:v0.7.2

@@ -16,6 +16,7 @@ include { completionEmail           } from '../../nf-core/utils_nfcore_pipeline'
 include { completionSummary         } from '../../nf-core/utils_nfcore_pipeline'
 include { UTILS_NFCORE_PIPELINE     } from '../../nf-core/utils_nfcore_pipeline'
 include { UTILS_NEXTFLOW_PIPELINE   } from '../../nf-core/utils_nextflow_pipeline'
+include { READ_SAMPLE_METADATA      } from '../../../modules/local/read_sample_metadata/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -32,6 +33,7 @@ workflow PIPELINE_INITIALISATION {
     nextflow_cli_args //   array: List of positional nextflow CLI args
     outdir            //  string: The output directory where the results will be saved
     input             //  string: Path to input samplesheet
+    sample_metadata   //  string: Optional sample-level annotation sheet
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
@@ -71,7 +73,8 @@ workflow PIPELINE_INITIALISATION {
         show_hidden,
         before_text,
         after_text,
-        command
+        command,
+        null
     )
 
     //
@@ -90,16 +93,27 @@ workflow PIPELINE_INITIALISATION {
     // Create channel from input file provided through params.input
     //
 
+    def samplesheet_list = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+    warnPrecomputedRegistrationAssumption(samplesheet_list)
+
+    if (sample_metadata) {
+        def sample_ids = samplesheet_list.collect { it[0].id }.unique()
+        READ_SAMPLE_METADATA(file(sample_metadata, checkIfExists: true), sample_ids)
+        ch_sample_metadata = READ_SAMPLE_METADATA.out.annotations.flatMap { annotations ->
+            new groovy.json.JsonSlurper().parseText(annotations.text).collect { id, row ->
+                [id, new LinkedHashMap(row)]
+            }
+        }
+    } else {
+        ch_sample_metadata = channel.empty()
+    }
+
     channel
-        .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
-        .filter { _meta, fastq_1, _fastq_2, _spaceranger -> fastq_1 }
+        .fromList(samplesheet_list)
+        .filter { _meta, fastq_1, _fastq_2, _spaceranger, _roi_annotations -> fastq_1 }
         .map {
-            meta, fastq_1, fastq_2, _spaceranger ->
-                if (!fastq_2) {
-                    return [ meta.id, meta + [ single_end:true ], [ fastq_1 ] ]
-                } else {
-                    return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
-                }
+            meta, fastq_1, fastq_2, _spaceranger, _roi_annotations ->
+                return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
         }
         .groupTuple()
         .map { samplesheet ->
@@ -112,14 +126,47 @@ workflow PIPELINE_INITIALISATION {
         .set { ch_samplesheet }
 
     channel
-        .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-        .filter { _meta, _fastq_1, _fastq_2, spaceranger -> spaceranger }
-        .map { meta, _fastq_1, _fastq_2, spaceranger -> [meta, spaceranger] }
+        .fromList(samplesheet_list)
+        .filter { _meta, _fastq_1, _fastq_2, spaceranger, _roi_annotations -> spaceranger }
+        .map { meta, _fastq_1, _fastq_2, spaceranger, _roi_annotations -> [meta, spaceranger] }
         .set { ch_spaceranger_outs }
+
+    channel
+        .fromList(samplesheet_list)
+        .map { meta, _fastq_1, _fastq_2, _spaceranger, roi_annotations ->
+            [meta.id, meta.subMap(['slide', 'area']), roi_annotations]
+        }
+        .groupTuple()
+        .map { sample_id, metas, annotations ->
+            def unique_annotations = annotations.findAll { path -> path }.unique()
+            if (!unique_annotations) {
+                return null
+            }
+            if (unique_annotations.size() > 1) {
+                error(
+                    "Please check input samplesheet -> Multiple rows for sample '${sample_id}' " +
+                    "have different roi_annotations values: ${unique_annotations.join(', ')}"
+                )
+            }
+            def sample_meta = [id: sample_id]
+            ['slide', 'area'].each { key ->
+                def values = metas.collect { meta -> meta[key] }.findAll { value -> value }.unique()
+                if (values.size() > 1) {
+                    error "Please check input samplesheet -> Multiple rows for sample '${sample_id}' have different ${key} values: ${values.join(', ')}"
+                }
+                if (values) {
+                    sample_meta[key] = values.first()
+                }
+            }
+            [sample_meta, unique_annotations.first()]
+        }
+        .set { ch_roi_annotations }
 
     emit:
     samplesheet      = ch_samplesheet
     spaceranger_outs = ch_spaceranger_outs
+    roi_annotations  = ch_roi_annotations
+    sample_metadata_rows = ch_sample_metadata
     versions         = ch_versions
 }
 
@@ -155,7 +202,7 @@ workflow PIPELINE_COMPLETION {
                 plaintext_email,
                 outdir,
                 monochrome_logs,
-                multiqc_reports.getVal(),
+                multiqc_reports.isBound() ? multiqc_reports.getVal() : [],
             )
         }
 
@@ -186,12 +233,6 @@ def validateInputParameters() {
 def validateInputSamplesheet(input) {
     def (metas, fastqs) = input[1..2]
 
-    // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
-    def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1
-    if (!endedness_ok) {
-        error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
-    }
-
     def unique_crop_areas = metas.collect { meta -> meta.crop_areas ?: "" }.unique()
     if (unique_crop_areas.size() > 1) {
         error(
@@ -201,6 +242,26 @@ def validateInputSamplesheet(input) {
     }
 
     return [ metas[0], fastqs ]
+}
+
+// Warn when an external microscopy image is paired with pre-computed Space Ranger output.
+// In this input mode Space Ranger is not run, so the pipeline cannot establish or verify
+// the registration between the supplied image and the coordinates in the output directory.
+def warnPrecomputedRegistrationAssumption(samplesheet) {
+    def affected_samples = samplesheet
+        .findAll { row -> row[3] && row[0].image }
+        .collect { row -> row[0].id }
+        .unique()
+        .sort()
+
+    if (affected_samples) {
+        log.warn(
+            "Samples ${affected_samples.join(', ')} provide both pre-computed Space Ranger output " +
+            "and a microscopy image. The pipeline assumes that the image is correctly registered " +
+            "to the spatial coordinates in the Space Ranger output; this registration is not " +
+            "established or verified by the pipeline."
+        )
+    }
 }
 //
 // Get attribute from genome config file e.g. fasta
