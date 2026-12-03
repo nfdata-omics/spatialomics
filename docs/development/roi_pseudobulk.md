@@ -133,10 +133,13 @@ annotates all rows and preserves the original count matrix. Downstream analyses
 use the passing ROIs and retain the original ROI identifiers, with missing PCA
 coordinates for excluded ROIs.
 
-Pool all combined ROIs into one group for QC reporting and retain sample IDs
-as provenance. Publish the GEX distributions PDF and interactive HTML under
-`pseudobulk/`. Under **ROI pseudobulk**, MultiQC shows **Summary** (QC table)
-and **Quality control** (interactive QC outcomes). The separate
+Publish the GEX distributions PDF under `pseudobulk/`, with all ROIs pooled.
+Under **ROI pseudobulk**, MultiQC lists the active filters above the **Summary**
+table. The table shows one QC row per `sample_id`, with total evaluated and
+admitted ROI counts and per-criterion failures. **Quality control** shows one
+native stacked bar per `sample_id` with absolute counts. Each ROI contributes
+to one segment for admission, exclusion by a single criterion, or exclusion
+by multiple criteria. The separate
 **Dimensionality Reduction** section follows with the interactive PCA plot.
 QC reports cover all evaluated ROIs. The MultiQC PCA plot uses only ROIs with
 computed coordinates, while the published scores retain every ROI.

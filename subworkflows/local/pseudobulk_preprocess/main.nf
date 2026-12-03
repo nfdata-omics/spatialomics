@@ -20,8 +20,7 @@ workflow PSEUDOBULK_PREPROCESS {
 
     emit:
     gex_pdf = SC_PREPROCESS_QC.out.gex_pdf
-    html = SC_PREPROCESS_QC.out.html
-    multiqc_html = SC_PREPROCESS_QC.out.multiqc_html
+    multiqc_outcomes = SC_PREPROCESS_QC.out.multiqc_outcomes
     multiqc_table = SC_PREPROCESS_QC.out.multiqc_table
     h5ad = SC_PREPROCESS_PCA.out.h5ad
     plot = SC_PREPROCESS_PCA.out.plot

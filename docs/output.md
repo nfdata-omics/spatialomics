@@ -107,10 +107,12 @@ prefix, as in `metadata_patient_id` and `metadata_tissue`. Column names encode
 
 Before normalization and PCA, the combined dataset is checked against
 `--roi_pseudobulk_min_counts`, the inclusive minimum UMI count per ROI. The
-default of `0` retains all ROIs. The files `pseudobulk/pseudobulk.qc_gex.pdf`
-and `pseudobulk/pseudobulk.qc.html` report QC for all ROIs together. MultiQC
-includes the ROI QC summary table and interactive outcomes alongside the
-PCA results. The published PCA H5AD and scores retain the annotations.
+default of `0` retains all ROIs. The PDF `pseudobulk/pseudobulk.qc_gex.pdf`
+shows QC distributions for all ROIs together. MultiQC shows a QC summary
+row and a stacked bar per sample alongside the PCA results. Each bar shows
+absolute counts for admitted ROIs, ROIs excluded by a single criterion, and
+ROIs excluded by multiple criteria. The published PCA H5AD and scores retain
+the annotations.
 The PCA scores supplied to MultiQC contain the plotted ROIs and offer
 candidate grouping columns with 2 to 20 observed labels. ROI identifiers,
 numeric measurements, and free text without repeated labels are excluded.

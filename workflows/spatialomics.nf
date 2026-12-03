@@ -348,7 +348,7 @@ workflow SPATIALOMICS {
         ['sample_id', 'metadata_patient_id', 'classification_name', 'slide', 'area', 'roi_status'],
         ['roi_id', 'obs_id']
     )
-    ch_multiqc_files = ch_multiqc_files.mix(PSEUDOBULK_PREPROCESS.out.multiqc_html.map { _meta, path -> path })
+    ch_multiqc_files = ch_multiqc_files.mix(PSEUDOBULK_PREPROCESS.out.multiqc_outcomes.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.multiqc_table.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.multiqc_scores.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.explained_variance.map { _meta, path -> path })

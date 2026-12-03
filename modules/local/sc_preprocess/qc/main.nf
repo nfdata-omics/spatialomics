@@ -12,8 +12,7 @@ process SC_PREPROCESS_QC {
     output:
     tuple val(meta), path("${meta.id}.qc.h5ad"), emit: h5ad
     tuple val(meta), path("${meta.id}.qc_gex.pdf"), emit: gex_pdf
-    tuple val(meta), path("${meta.id}.qc.html"), emit: html
-    tuple val(meta), path("${meta.id}_qc_outcomes_mqc.html"), emit: multiqc_html
+    tuple val(meta), path("${meta.id}_qc_outcomes_mqc.json"), emit: multiqc_outcomes
     tuple val(meta), path("${meta.id}_qc_summary_mqc.json"), emit: multiqc_table
     tuple val("${task.process}"), val('container'), val('docker.io/nfdata/muon-sc_rnaseq:v1.0.3'),
         emit: versions_container, topic: versions
@@ -31,14 +30,15 @@ process SC_PREPROCESS_QC {
         --data-type gex \\
         --min-counts ${min_counts.toString().toBigInteger()} \\
         --report-observation-unit rois \\
+        --sample-column sample_id \\
+        --pool-qc-pdf \\
         --gex-pdf "${meta.id}.qc_gex.pdf" \\
-        --html "${meta.id}.qc.html" \\
-        --multiqc-html "${meta.id}_qc_outcomes_mqc.html" \\
+        --multiqc-outcomes "${meta.id}_qc_outcomes_mqc.json" \\
         --multiqc-table "${meta.id}_qc_summary_mqc.json"
     """
 
     stub:
     """
-    touch "${meta.id}.qc.h5ad" "${meta.id}.qc_gex.pdf" "${meta.id}.qc.html" "${meta.id}_qc_outcomes_mqc.html" "${meta.id}_qc_summary_mqc.json"
+    touch "${meta.id}.qc.h5ad" "${meta.id}.qc_gex.pdf" "${meta.id}_qc_outcomes_mqc.json" "${meta.id}_qc_summary_mqc.json"
     """
 }

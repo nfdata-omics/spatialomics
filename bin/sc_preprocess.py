@@ -24,16 +24,16 @@ LOG = logging.getLogger("preprocess")
 GEX_NAMES = {"gex", "rna", "gene_expression", "gene-expression"}
 PRO_NAMES = {"pro", "prot", "protein", "adt", "citeseq", "cite-seq"}
 MODALITY_LABEL = {"gex": "GEX", "protein": "ADT"}
-# Metric, report label, and the CLI destinations for its lower and upper bounds.
+# Metric, full and compact report labels, and CLI destinations for the bounds.
 CELL_CRITERIA = {
     "gex": (
-        ("total_counts", "Total counts", "min_counts", "max_counts"),
-        ("n_genes_by_counts", "Detected genes", "min_genes", "max_genes"),
-        ("pct_counts_mt", "Mitochondrial counts (%)", None, "max_mito_pct"),
+        ("total_counts", "Total counts", "Count", "min_counts", "max_counts"),
+        ("n_genes_by_counts", "Detected genes", "Gene", "min_genes", "max_genes"),
+        ("pct_counts_mt", "Mitochondrial counts (%)", "Mito", None, "max_mito_pct"),
     ),
     "protein": (
-        ("total_counts", "Total counts", "min_adt_counts", None),
-        ("n_genes_by_counts", "Detected antibodies", "min_antibodies", None),
+        ("total_counts", "Total counts", "ADT count", "min_adt_counts", None),
+        ("n_genes_by_counts", "Detected antibodies", "Antibody", "min_antibodies", None),
     ),
 }
 
@@ -104,7 +104,7 @@ def validate_counts(adata, label, layer=None):
 
 
 def criterion_bounds(args, spec):
-    _, _, lower, upper = spec
+    _, _, _, lower, upper = spec
     return getattr(args, lower) if lower else None, getattr(args, upper) if upper else None
 
 
@@ -224,16 +224,49 @@ def group_positions(samples, obs_names):
     return labels.groupby(labels, sort=False).indices
 
 
+def qc_outcome_counts(data, mods, samples):
+    failures = {}
+    for name, adata, kind in mods:
+        modality = MODALITY_LABEL[kind]
+        if sum(other_kind == kind for _, _, other_kind in mods) > 1:
+            modality = f"{modality} ({name})"
+        criteria = {metric: title for metric, title, _, _, _ in CELL_CRITERIA[kind]}
+        if kind == "gex":
+            criteria["doublet"] = "Doublets"
+        for metric, title in criteria.items():
+            passed = adata.obs.get(f"qc_pass_{metric}")
+            if passed is not None:
+                reason = f"{modality} {title.lower()}"
+                failures[reason] = ~passed.reindex(data.obs_names, fill_value=True).to_numpy()
+        missing = ~data.obs_names.isin(adata.obs_names)
+        if missing.any():
+            failures[f"Missing {modality}"] = missing
+
+    n_failed = sum(failures.values(), start=np.zeros(data.n_obs, dtype=int))
+    admitted = data.obs["qc_pass"].to_numpy()
+    if not np.array_equal(admitted, n_failed == 0):
+        raise ValueError("QC exclusion reasons do not match the recorded QC outcomes")
+    categories = {"Admitted": admitted}
+    for reason, failed in failures.items():
+        categories[reason] = failed & (n_failed == 1)
+    if (multiple := n_failed > 1).any():
+        categories["Multiple criteria"] = multiple
+    return {
+        str(sample): {name: int(mask[positions].sum()) for name, mask in categories.items()}
+        for sample, positions in group_positions(samples, data.obs_names).items()
+    }
+
+
 def qc_summaries(data, args, mods, samples):
     summaries = {}
-    unit, unit_title = ("ROIs", "ROIs") if args.report_observation_unit == "rois" else ("cells", "Cells")
+    unit_title = "ROIs" if args.report_observation_unit == "rois" else "Cells"
     report_mods = {kind: [(name, adata) for name, adata, k in mods if k == kind]
                    for kind in CELL_CRITERIA}
     groups = {name: group_positions(samples, adata.obs_names) for name, adata, _ in mods}
     for sample, positions in group_positions(samples, data.obs_names).items():
         admitted = int(data.obs["qc_pass"].iloc[positions].sum())
         total = len(positions)
-        row = {f"{unit_title} evaluated": total, "Admitted": admitted, "Excluded": total - admitted}
+        row = {"Evaluated": total, "Admitted": admitted, "Excluded": total - admitted}
         bars = []
         for kind, spec_list in CELL_CRITERIA.items():
             # An explicit standalone data type also limits the report to that modality.
@@ -245,15 +278,19 @@ def qc_summaries(data, args, mods, samples):
                 if len(available) > 1:
                     label = f"{label} ({name})"
                 obs = None if adata is None else adata.obs.iloc[groups[name].get(sample, [])]
-                criteria = [(*spec[:2], *criterion_bounds(args, spec), None) for spec in spec_list]
+                criteria = [(*spec[:3], *criterion_bounds(args, spec), None) for spec in spec_list]
                 if kind == "gex":
-                    criteria.append(("doublet", "Doublets", None, None,
+                    criteria.append(("doublet", "Doublets", "Doublet", None, None,
                                      args.doublet_label if args.doublet_column else None))
-                    row[f"{label} genes: minimum detecting cells"] = (
+                    row[f"{label} genes: minimum detections"] = (
                         "Unavailable" if obs is None else args.min_cells if args.min_cells is not None else "Inactive"
                     )
-                for metric, title, lower, upper, excluded_label in criteria:
+                for metric, title, short_label, lower, upper, excluded_label in criteria:
                     title = f"{label} {title.lower()}"
+                    if len(available) > 1:
+                        short_label = f"{short_label} ({name})"
+                    evaluated_key = f"{short_label} evaluated"
+                    failing_key = f"{short_label} fails"
                     if lower is not None:
                         row[f"{title}: minimum"] = lower
                     if upper is not None:
@@ -263,14 +300,14 @@ def qc_summaries(data, args, mods, samples):
                     flag = f"qc_pass_{metric}"
                     if obs is None or obs.empty or flag not in obs:
                         status = "Unavailable" if obs is None or obs.empty else "Inactive"
-                        row[f"{title}: {unit} evaluated"] = status
-                        row[f"{title}: {unit} failing"] = status
+                        row[evaluated_key] = status
+                        row[failing_key] = status
                         if obs is None or flag not in obs:
                             continue
                     failed = int((~obs[flag]).sum())
                     if not obs.empty:
-                        row[f"{title}: {unit} evaluated"] = len(obs)
-                        row[f"{title}: {unit} failing"] = failed
+                        row[evaluated_key] = len(obs)
+                        row[failing_key] = failed
                     details = []
                     if lower is not None:
                         details.append(f"Below minimum ({lower}): {int(obs[metric].lt(lower).sum())}")
@@ -281,7 +318,7 @@ def qc_summaries(data, args, mods, samples):
                     bars.append((title, failed, "\n".join(details)))
                 if obs is not None:
                     missing = total - len(obs)
-                    row[f"{unit_title} missing from {label}"] = missing
+                    row[f"No {label}"] = missing
                     if missing:
                         bars.append((f"{unit_title} missing from {label}", missing, ""))
         summaries[str(sample)] = (row, bars)
@@ -379,15 +416,16 @@ def qc_violin(path, mods, samples):
 
 
 def write_qc_reports(data, args, mods, samples):
+    pdf_samples = sample_groups(data, mods, None) if args.pool_qc_pdf else samples
     for kind, path in (("gex", args.gex_pdf), ("protein", args.adt_pdf)):
         if path:
             selected = [(name, adata) for name, adata, k in mods if k == kind]
             if not selected:
                 raise ValueError(f"Cannot write a {MODALITY_LABEL[kind]} PDF without that modality")
-            qc_distribution_pdf(path, args, selected, samples, kind)
+            qc_distribution_pdf(path, args, selected, pdf_samples, kind)
     if args.multiqc_violin:
         qc_violin(args.multiqc_violin, mods, samples)
-    if not (args.html or args.multiqc_html or args.multiqc_table):
+    if not (args.html or args.multiqc_html or args.multiqc_table or args.multiqc_outcomes):
         return
     summaries = qc_summaries(data, args, mods, samples)
     if args.report_observation_unit == "rois":
@@ -404,13 +442,50 @@ def write_qc_reports(data, args, mods, samples):
                 f"<!--\nid: {report_id}_outcomes\n-->\n{view}\n", encoding="utf-8",
             )
     if args.multiqc_table:
+        rows = {sample: row for sample, (row, _) in summaries.items()}
         table = {
             "id": f"{report_id}_summary",
             "plot_type": "table",
             "pconfig": {"id": f"{report_id}_summary_table", "title": f"{title} summary"},
-            "data": {sample: row for sample, (row, _) in summaries.items()},
+            "data": rows,
         }
+        if args.report_observation_unit == "rois":
+            threshold_suffixes = (": minimum", ": maximum", ": excluded label", ": minimum detections")
+            thresholds = {
+                key: value
+                for row in rows.values()
+                for key, value in row.items()
+                if key.endswith(threshold_suffixes)
+                and (not key.endswith(": minimum detections") or isinstance(value, int))
+            }
+            # A dataset list keeps MultiQC's filename cleaning off the ROI sample IDs.
+            table["data"] = [{
+                sample: {
+                    key: value for key, value in row.items()
+                    if key != "Excluded" and not key.endswith((" evaluated", *threshold_suffixes))
+                }
+                for sample, row in rows.items()
+            }]
+            if thresholds:
+                criteria = []
+                for key, value in thresholds.items():
+                    metric, setting = key.rsplit(": ", 1)
+                    criteria.append(f"<li>{escape(metric)} ({setting}) <strong>{escape(str(value))}</strong></li>")
+                table["description"] = "<p>Active QC filters</p><ul>" + "".join(criteria) + "</ul>"
         args.multiqc_table.write_text(json.dumps(table, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.multiqc_outcomes:
+        counts = qc_outcome_counts(data, mods, samples)
+        colors = {"Admitted": "#197764", "GEX total counts": "#a43d38", "Multiple criteria": "#714262"}
+        outcomes = {
+            "id": f"{report_id}_outcomes",
+            "plot_type": "bargraph",
+            "categories": {
+                name: {"color": colors[name]} if name in colors else {}
+                for name in next(iter(counts.values()), {})
+            },
+            "data": [counts],
+        }
+        args.multiqc_outcomes.write_text(json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def extract_raw_protein(path):
@@ -973,10 +1048,12 @@ def build_parser():
                              help="Observation labels used in QC reports")
             sub.add_argument("--gex-pdf", type=Path, help="Per-sample GEX distributions PDF")
             sub.add_argument("--adt-pdf", type=Path, help="Per-sample ADT distributions PDF")
+            sub.add_argument("--pool-qc-pdf", action="store_true", help="Pool all observations in QC distribution PDFs")
             sub.add_argument("--html", type=Path, help="Standalone interactive QC report")
             sub.add_argument("--multiqc-html", type=Path, help="Interactive MultiQC fragment (*_mqc.html)")
             sub.add_argument("--multiqc-violin", type=Path, help="MultiQC violin plots (*_mqc.png)")
             sub.add_argument("--multiqc-table", type=Path, help="MultiQC summary table (*_mqc.json)")
+            sub.add_argument("--multiqc-outcomes", type=Path, help="MultiQC QC outcomes bar graph (*_mqc.json)")
         if cmd == "normalize":
             sub.add_argument("--protein-raw", type=Path, help="Unfiltered background .h5ad for protein DSB; without it use CLR")
         if cmd == "hvg":

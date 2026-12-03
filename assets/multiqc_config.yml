@@ -130,18 +130,42 @@ sp:
   roi_pseudobulk_qc_summary:
     fn: "pseudobulk_qc_summary_mqc.json"
   roi_pseudobulk_qc_outcomes:
-    fn: "pseudobulk_qc_outcomes_mqc.html"
+    fn: "pseudobulk_qc_outcomes_mqc.json"
 
 custom_data:
   roi_pseudobulk_qc_summary:
     parent_id: roi_pseudobulk
     parent_name: "ROI pseudobulk"
     section_name: "Summary"
+    headers:
+      Evaluated:
+        description: "Total ROIs evaluated for this sample."
+      Admitted:
+        description: "ROIs that passed all active QC filters."
+      Count fails:
+        description: "ROIs that failed the total count criterion."
+      Gene fails:
+        description: "ROIs that failed the detected gene count criterion."
+      Mito fails:
+        description: "ROIs that failed the mitochondrial count percentage criterion."
+      Doublet fails:
+        description: "ROIs excluded by the configured doublet label."
+      No GEX:
+        description: "ROIs missing from the gene expression data."
 
   roi_pseudobulk_qc_outcomes:
     parent_id: roi_pseudobulk
     parent_name: "ROI pseudobulk"
     section_name: "Quality control"
+    description: >-
+      Each ROI contributes once, as admitted, excluded by a single QC criterion,
+      or excluded by multiple criteria.
+    pconfig:
+      id: roi_pseudobulk_qc_outcomes_plot
+      title: "ROI pseudobulk: QC outcomes by sample"
+      ylab: "Number of ROIs"
+      cpswitch: false
+      hide_zero_cats: false
 
   spaceranger_general_stats:
     plot_type: "generalstats"
