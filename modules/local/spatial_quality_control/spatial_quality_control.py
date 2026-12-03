@@ -1,12 +1,8 @@
 
 """Spatial quality control module for spatial omics data."""
 
-import importlib
-import importlib.metadata
 import argparse
-import sys
 from pathlib import Path
-import yaml
 
 import scipy as sp
 import pandas as pd
@@ -186,44 +182,6 @@ def spatial_quality_control(
     summary_df.to_csv(f"{sample_id}_qc_metrics.csv", index=False)
 
 
-def versions_yaml(process_name, list_of_libs=None):
-    """
-    Generate YAML formatted string with versions of relevant libraries.
-
-    Parameters
-    ----------
-    process_name : str
-        Process name to use as key in the versions dictionary.
-    list_of_libs : list of str, optional
-        List of specific library names to include in the versions dictionary.
-
-    Returns
-    -------
-    str
-        YAML formatted string containing library versions and Python version.
-    """
-
-    versions = {}
-    versions[process_name] = {}
-
-    versions[process_name]['python'] = f"{sys.version_info.major}" \
-        f".{sys.version_info.minor}.{sys.version_info.micro}"
-
-    for lib in list_of_libs:
-        try:
-            version = importlib.metadata.version(lib)
-        except importlib.metadata.PackageNotFoundError:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, '__version__', 'unknown')
-            except (ImportError, AttributeError):
-                version = None
-        if version is not None:
-            versions[process_name][lib] = version
-
-    return yaml.dump(versions)
-
-
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Spatial quality control")
@@ -241,29 +199,17 @@ if __name__ == "__main__":
                         help="Minimum genes threshold for spot filtering")
     parser.add_argument("--max-mt", type=int,
                         help="Maximum mitochondrial counts percentage threshold for spot filtering")
-    parser.add_argument("--versions-dict", type=str,
-                        help="Return dictionary of versions used by the module and exit")
 
     args = parser.parse_args()
 
-    if args.versions_dict:
-        libs = [
-            "scanpy",
-            "spatialdata",
-            "spotsweeper",
-            "pandas",
-            "scipy",
-        ]
-        print(versions_yaml(args.versions_dict, libs))
-    else:
-        if not args.zarr or not args.output_zarr or not args.sample:
-            parser.error("--zarr, --output-zarr and --sample are required")
-        spatial_quality_control(
-            args.zarr,
-            args.output_zarr,
-            args.sample,
-            resolution = args.resolution,
-            min_counts = args.min_counts,
-            min_genes = args.min_genes,
-            max_mt = args.max_mt
-        )
+    if not args.zarr or not args.output_zarr or not args.sample:
+        parser.error("--zarr, --output-zarr and --sample are required")
+    spatial_quality_control(
+        args.zarr,
+        args.output_zarr,
+        args.sample,
+        resolution = args.resolution,
+        min_counts = args.min_counts,
+        min_genes = args.min_genes,
+        max_mt = args.max_mt
+    )

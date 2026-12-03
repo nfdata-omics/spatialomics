@@ -14,7 +14,7 @@ process COLLECT_QC {
     output:
     path "qc_distributions.html", emit: distributions
     path "qc_metrics.csv",  emit: metrics
-    path "versions.yml",   emit: versions
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/plotly:v6.5.2'), emit: versions_container, topic: versions
 
     script:
     """
@@ -32,22 +32,10 @@ END_SCRIPT
         --min-counts "${min_counts}" \
         --min-genes "${min_genes}" \
         --max-mt "${max_mt}"
-
-    python3 collect_qc.py \
-        --versions-dict "${task.process}" > versions.yml
     """
 
     stub:
     """
-
-    cat << END_SCRIPT > collect_qc.py
-${file("${moduleDir}/collect_qc.py").text}
-END_SCRIPT
-
-     touch qc_distributions.html
-     touch qc_metrics.csv
-
-    python3 collect_qc.py \
-        --versions-dict "${task.process}" > versions.yml
+    touch qc_distributions.html qc_metrics.csv
     """
 }

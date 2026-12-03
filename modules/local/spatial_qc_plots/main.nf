@@ -10,7 +10,7 @@ process SPATIAL_QC_PLOTS {
     val resolution
 
     output:
-    path "versions.yml", emit: versions
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/spatialdata:v0.7.2'), emit: versions_container, topic: versions
     tuple val(meta), path("*_qc_distributions.png"), emit: distributions
     tuple val(meta), path("*_qc_mqc.webp"), emit: mqc_plot
 
@@ -36,24 +36,13 @@ END_SCRIPT
         --zarr "\$input_zarr" \
         --sample "${prefix}" \
         --resolution "${resolution}"
-
-    python3 spatial_qc_plots.py \
-        --versions-dict "${task.process}" > versions.yml
     """
 
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     zarr_archive extract "${meta.id}" "${zarr_archive}" > /dev/null
-    export NUMBA_CACHE_DIR=\${TMPDIR:-/tmp}
     touch "${prefix}_qc_distributions.png"
     touch "${prefix}_qc_mqc.webp"
-    cat << 'END_LAYOUT' > spatial_preview_layout.py
-${file("${moduleDir}/spatial_preview_layout.py").text}
-END_LAYOUT
-    cat << 'END_SCRIPT' > spatial_qc_plots.py
-${file("${moduleDir}/spatial_qc_plots.py").text}
-END_SCRIPT
-    python3 spatial_qc_plots.py --versions-dict "${task.process}" > versions.yml
     """
 }

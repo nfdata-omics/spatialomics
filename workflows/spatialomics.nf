@@ -160,7 +160,6 @@ workflow SPATIALOMICS {
         ch_all_spaceranger_outs
             .collect{ _meta, folder -> folder }
     )
-    ch_versions = ch_versions.mix(COLLECT_SPACERANGER_METRICS.out.versions)
     ch_multiqc_files = ch_multiqc_files.mix(COLLECT_SPACERANGER_METRICS.out.metrics)
 
     //
@@ -170,7 +169,6 @@ workflow SPATIALOMICS {
         ch_all_spaceranger_outs,
         "True"
     )
-    ch_versions = ch_versions.mix(SPACERANGER_TO_ZARR.out.versions.first())
 
     //
     // MODULE: Spatial quality control
@@ -182,13 +180,11 @@ workflow SPATIALOMICS {
         params.bin_analysis_min_genes,
         params.bin_analysis_max_mt
     )
-    ch_versions = ch_versions.mix(SPATIAL_QUALITY_CONTROL.out.versions.first())
 
     SPATIAL_QC_PLOTS (
         SPATIAL_QUALITY_CONTROL.out.archive,
         params.bin_analysis_bin_size
     )
-    ch_versions = ch_versions.mix(SPATIAL_QC_PLOTS.out.versions.first())
 
     COLLECT_QC (
         SPATIAL_QUALITY_CONTROL.out.annotated_obs.collect{ _meta, path -> path },
@@ -197,7 +193,6 @@ workflow SPATIALOMICS {
         params.bin_analysis_min_genes,
         params.bin_analysis_max_mt
     )
-    ch_versions = ch_versions.mix(COLLECT_QC.out.versions.first())
 
     ch_multiqc_files = ch_multiqc_files.mix(COLLECT_QC.out.metrics)
     ch_multiqc_files = ch_multiqc_files.mix(COLLECT_QC.out.distributions)
@@ -307,7 +302,6 @@ workflow SPATIALOMICS {
         params.capture_area_image_padding,
         params.capture_area_image_downsample_factor
     )
-    ch_versions = ch_versions.mix(EXTRACT_VISIUM_REGION.out.versions.first())
 
     // Import optional ROI annotations without adding their paths to the shared sample metadata.
     ch_analysis_archive
@@ -506,7 +500,6 @@ workflow SPATIALOMICS {
                 .map { _id, meta, h5ad, attrs -> [meta, h5ad, attrs] }
         )
     }
-    ch_versions = ch_versions.mix(BIN2CELL.out.versions.first())
     ch_multiqc_files = ch_multiqc_files.mix(BIN2CELL.out.summary.collect{ _meta, path -> path })
 
     //

@@ -2,8 +2,6 @@
 """Aggregate Visium HD bins into cell-level AnnData using Bin2Cell labels."""
 
 import argparse
-import importlib
-import sys
 from pathlib import Path
 
 import bin2cell as b2c
@@ -11,33 +9,6 @@ import numpy as np
 import pandas as pd
 import scipy.sparse
 import tifffile
-import yaml
-
-
-def package_version(package_name):
-    """Return an installed package version without requiring importlib.metadata everywhere."""
-    try:
-        from importlib.metadata import version
-
-        return version(package_name)
-    except Exception:
-        try:
-            module = importlib.import_module(package_name)
-            return getattr(module, "__version__", None)
-        except Exception:
-            return None
-
-
-def write_versions(process_name):
-    versions = {process_name: {}}
-    for package_name in ("bin2cell", "scanpy", "numpy", "pandas", "scipy", "tifffile"):
-        version = package_version(package_name)
-        if version:
-            versions[process_name][package_name] = version
-    versions[process_name]["python"] = (
-        f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    )
-    yaml.safe_dump(versions, sys.stdout, sort_keys=True)
 
 
 def parse_args():
@@ -88,10 +59,6 @@ def parse_args():
         "--output-summary",
         type=Path,
         help="Output one-row Bin2Cell assignment summary CSV",
-    )
-    parser.add_argument(
-        "--versions-dict",
-        help="Only print package versions for the provided Nextflow process name",
     )
     return parser.parse_args()
 
@@ -321,9 +288,6 @@ def run_bin2cell(args):
 
 def main():
     args = parse_args()
-    if args.versions_dict:
-        write_versions(args.versions_dict)
-        return
     run_bin2cell(args)
 
 

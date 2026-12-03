@@ -1,9 +1,5 @@
 
-import importlib
-import importlib.metadata
 import argparse
-import sys
-import yaml
 
 import numpy as np
 import pandas as pd
@@ -218,44 +214,6 @@ def qc_histogram_figure(combined, metric, threshold=None, threshold_label=None):
     return fig
 
 
-def versions_yaml(process_name, list_of_libs=None):
-    """
-    Generate YAML formatted string with versions of relevant libraries.
-
-    Parameters
-    ----------
-    process_name : str
-        Process name to use as key in the versions dictionary.
-    list_of_libs : list of str, optional
-        List of specific library names to include in the versions dictionary.
-
-    Returns
-    -------
-    str
-        YAML formatted string containing library versions and Python version.
-    """
-
-    versions = {}
-    versions[process_name] = {}
-
-    versions[process_name]['python'] = f"{sys.version_info.major}" \
-        f".{sys.version_info.minor}.{sys.version_info.micro}"
-
-    for lib in list_of_libs:
-        try:
-            version = importlib.metadata.version(lib)
-        except importlib.metadata.PackageNotFoundError:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, '__version__', 'unknown')
-            except (ImportError, AttributeError):
-                version = None
-        if version is not None:
-            versions[process_name][lib] = version
-
-    return yaml.dump(versions)
-
-
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Spatial quality control")
@@ -263,8 +221,6 @@ if __name__ == "__main__":
                         help="List of QC metrics summary CSV files to collect")
     parser.add_argument("--annotated-obs", nargs="+",
                         help="List of annotated obs summary CSV files to collect")
-    parser.add_argument("--versions-dict", type=str,
-                        help="Return dictionary of versions used by the module and exit")
     parser.add_argument("--min-counts", type=int,
                         help="Minimum counts threshold for spot filtering")
     parser.add_argument("--min-genes", type=int,
@@ -273,25 +229,14 @@ if __name__ == "__main__":
                         help="Maximum mitochondrial counts percentage threshold for spot filtering")
     args = parser.parse_args()
 
-    if args.versions_dict:
+    qc_metrics_csv_files = args.qc_metrics
+    collect_qc_metrics_files(qc_metrics_csv_files, "qc_metrics.csv")
 
-        libs = [
-            "numpy",
-            "pandas",
-            "plotly",
-        ]
-        print(versions_yaml(args.versions_dict, libs))
-
-    else:
-
-        qc_metrics_csv_files = args.qc_metrics
-        collect_qc_metrics_files(qc_metrics_csv_files, "qc_metrics.csv")
-
-        annotated_obs_csv_files = args.annotated_obs
-        plot_qc_distributions(
-            annotated_obs_csv_files,
-            "qc_distributions.html",
-            args.min_counts,
-            args.min_genes,
-            args.max_mt,
-        )
+    annotated_obs_csv_files = args.annotated_obs
+    plot_qc_distributions(
+        annotated_obs_csv_files,
+        "qc_distributions.html",
+        args.min_counts,
+        args.min_genes,
+        args.max_mt,
+    )

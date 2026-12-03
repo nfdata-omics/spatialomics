@@ -2,17 +2,13 @@
 """Compute Visium bounds and extract the capture-area image."""
 
 import argparse
-import importlib
-import importlib.metadata
 import math
-import sys
 from pathlib import Path
 
 import numpy as np
 from skimage.transform import resize_local_mean
 import spatialdata as sd
 import tifffile
-import yaml
 import zarr
 
 
@@ -166,28 +162,6 @@ def extract_visium_region(
     )
 
 
-def versions_yaml(process_name, list_of_libs):
-    """Generate YAML formatted string containing relevant library versions."""
-    versions = {process_name: {}}
-    versions[process_name]["python"] = (
-        f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    )
-
-    for lib in list_of_libs:
-        try:
-            version = importlib.metadata.version(lib)
-        except importlib.metadata.PackageNotFoundError:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, "__version__", "unknown")
-            except (ImportError, AttributeError):
-                version = None
-        if version is not None:
-            versions[process_name][lib] = version
-
-    return yaml.dump(versions)
-
-
 def parse_args():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -216,20 +190,12 @@ def parse_args():
     )
     parser.add_argument("--output-bounds", type=Path, help="Output TSV bounds file")
     parser.add_argument("--output-crop", type=Path, help="Output TIFF crop")
-    parser.add_argument(
-        "--versions-dict",
-        help="If set, print versions of relevant libraries in YAML format and exit",
-    )
     return parser.parse_args()
 
 
 def main():
     """Run Visium region extraction."""
     args = parse_args()
-    if args.versions_dict:
-        print(versions_yaml(args.versions_dict, ["spatialdata", "tifffile", "scikit-image"]))
-        return
-
     missing = [
         name
         for name in ("input_zarr", "sample_name", "microscopy_tif", "output_bounds", "output_crop")

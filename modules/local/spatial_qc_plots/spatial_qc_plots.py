@@ -1,9 +1,6 @@
 """Render per-sample spatial QC reports from the annotated SpatialData Zarr."""
 
 import argparse
-import importlib
-import importlib.metadata
-import sys
 
 import matplotlib
 
@@ -15,7 +12,6 @@ import pandas as pd
 import seaborn as sns
 import spatialdata
 import spatialdata_plot  # noqa: F401  # pylint: disable=unused-import
-import yaml
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
 
@@ -202,39 +198,12 @@ def distribution_plots(adata, sample_id, thresholds):
     plt.close(fig)
 
 
-def versions_yaml(process_name):
-    """Return package versions used by the report renderer."""
-    versions = {process_name: {"python": sys.version.split()[0]}}
-    libraries = [
-        "matplotlib",
-        "numpy",
-        "pillow",
-        "pandas",
-        "seaborn",
-        "spatialdata",
-        "spatialdata-plot",
-    ]
-    for library in libraries:
-        try:
-            version = importlib.metadata.version(library)
-        except importlib.metadata.PackageNotFoundError:
-            module = importlib.import_module(library.replace("-", "_"))
-            version = getattr(module, "__version__", "unknown")
-        versions[process_name][library] = version
-    return yaml.dump(versions)
-
-
 def main():
     parser = argparse.ArgumentParser(description="Render per-sample spatial QC reports")
     parser.add_argument("--zarr", help="QC-annotated SpatialData Zarr")
     parser.add_argument("--sample", help="Sample ID")
     parser.add_argument("--resolution", help="SpatialData table key")
-    parser.add_argument("--versions-dict", help="Emit software versions and exit")
     args = parser.parse_args()
-
-    if args.versions_dict:
-        print(versions_yaml(args.versions_dict))
-        return
 
     if not all((args.zarr, args.sample, args.resolution)):
         parser.error("--zarr, --sample and --resolution are required")

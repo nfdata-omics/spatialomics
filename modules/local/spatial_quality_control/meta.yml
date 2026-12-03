@@ -31,11 +31,16 @@ input:
       type: number
       description: Maximum mitochondrial count fraction for retaining a bin
 output:
-  versions:
-    - versions.yml:
-        type: file
-        description: Software versions
-        pattern: "versions.yml"
+  versions_container:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
   archive:
     - - meta:
           type: map
@@ -60,6 +65,17 @@ output:
           type: file
           description: Per-sample QC metrics
           pattern: "*_qc_metrics.csv"
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - container:
+          type: string
+          description: The runtime environment type
+      - docker.io/nfdata/spatialdata:v0.7.2:
+          type: string
+          description: The Docker image configured by the module
 containers:
   docker:
     linux/amd64:

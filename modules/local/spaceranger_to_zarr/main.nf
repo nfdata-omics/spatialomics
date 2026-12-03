@@ -10,7 +10,7 @@ process SPACERANGER_TO_ZARR {
 
     output:
     tuple val(meta), path("*.zarr.tar.gz"), emit: archive
-    path "versions.yml", emit: versions
+    tuple val("${task.process}"), val('container'), val('docker.io/nfdata/spatialdata:v0.7.2'), emit: versions_container, topic: versions
 
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
@@ -23,14 +23,10 @@ process SPACERANGER_TO_ZARR {
     os.environ["MPLCONFIGDIR"] = os.environ.get("TMPDIR", "/tmp")
     os.environ["XDG_CONFIG_HOME"] = os.environ.get("TMPDIR", "/tmp")
 
-    import sys
-    import importlib
-    import pkg_resources
     import geopandas as gpd
     import h5py
     import numpy as np
     import pandas as pd
-    import yaml
     import spatialdata_io
     from PIL import Image
     from shapely.geometry import Polygon
@@ -164,37 +160,6 @@ process SPACERANGER_TO_ZARR {
     # Save full dataset as Zarr
     # ----------------------------------
     data.write(f"${prefix}.zarr", overwrite=True)
-
-    # ----------------------------------
-    # Print versions of relevant libraries
-    # ----------------------------------
-
-    versions = {}
-    versions["${task.process}"] = {}
-    for lib in [
-        'spatialdata_io',
-        'spatialdata',
-        'numpy',
-        'pandas',
-        'scipy',
-        'h5py',
-        'geopandas',
-        'shapely',
-    ]:
-        try:
-            version = pkg_resources.get_distribution(lib).version
-        except Exception:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, '__version__', 'unknown')
-            except Exception:
-                version = None
-        if version is not None:
-            versions["${task.process}"][lib] = version
-    versions["${task.process}"]['python'] = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-
-    with open('versions.yml', 'w') as f:
-        yaml.dump(versions, f)
     """.stripIndent(true)
     """
     python3 << 'END_CONVERSION'
@@ -206,52 +171,8 @@ END_CONVERSION
 
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def versions_script = """
-    import sys
-    import importlib
-    import pkg_resources
-    import yaml
-
-    # ----------------------------------
-    # Print versions of relevant libraries
-    # ----------------------------------
-
-    versions = {}
-    versions["${task.process}"] = {}
-    for lib in [
-        'spatialdata_io',
-        'spatialdata',
-        'numpy',
-        'pandas',
-        'scipy',
-        'h5py',
-        'geopandas',
-        'shapely',
-    ]:
-        try:
-            version = pkg_resources.get_distribution(lib).version
-        except Exception:
-            try:
-                module = importlib.import_module(lib)
-                version = getattr(module, '__version__', 'unknown')
-            except Exception:
-                version = None
-        if version is not None:
-            versions["${task.process}"][lib] = version
-    versions["${task.process}"]['python'] = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-
-    with open('versions.yml', 'w') as f:
-        yaml.dump(versions, f)
-    """.stripIndent(true)
     """
     mkdir -p "${prefix}.zarr"
     zarr_archive pack "${meta.id}" "${prefix}.zarr" "${prefix}.zarr.tar.gz"
-
-    python3 << 'END_VERSIONS'
-${versions_script}
-END_VERSIONS
-
     """
-
-
 }

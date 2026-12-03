@@ -6,13 +6,7 @@
                     "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
                 "BIN2CELL": {
-                    "bin2cell": "0.3.4",
-                    "numpy": "2.3.4",
-                    "pandas": "2.3.3",
-                    "python": "3.13.9",
-                    "scanpy": "1.11.5",
-                    "scipy": "1.16.2",
-                    "tifffile": "2025.10.16"
+                    "container": "quay.io/biocontainers/bin2cell:0.3.4--pyhdfd78af_0"
                 },
                 "CAT_FASTQ": {
                     "cat": 9.5
@@ -26,14 +20,10 @@
                     "torchvision": "0.25.0"
                 },
                 "COLLECT_QC": {
-                    "numpy": "2.4.2",
-                    "pandas": "3.0.1",
-                    "plotly": "6.5.2",
-                    "python": "3.12.12"
+                    "container": "docker.io/nfdata/plotly:v6.5.2"
                 },
                 "COLLECT_SPACERANGER_METRICS": {
-                    "pandas": "2.3.3",
-                    "python": "3.11.11"
+                    "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
                 "FASTQC": {
                     "fastqc": "0.12.1"
@@ -48,26 +38,16 @@
                     "spaceranger": "3.1.3"
                 },
                 "SPACERANGER_TO_ZARR": {
-                    "numpy": "2.3.5",
-                    "pandas": "2.3.3",
-                    "python": "3.11.11",
-                    "scipy": "1.16.3",
-                    "spatialdata": "0.7.2",
-                    "spatialdata_io": "0.6.0"
+                    "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
                 "SPATIALDATA_AUGMENT_WITH_SEGMENTATION": {
                     "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
+                "SPATIAL_QC_PLOTS": {
+                    "container": "docker.io/nfdata/spatialdata:v0.7.2"
+                },
                 "SPATIAL_QUALITY_CONTROL": {
-                    "matplotlib": "3.10.8",
-                    "pandas": "2.3.3",
-                    "python": "3.11.11",
-                    "scanpy": "1.11.5",
-                    "scipy": "1.16.3",
-                    "seaborn": "0.13.2",
-                    "spatialdata": "0.7.2",
-                    "spatialdata-plot": "0.2.14",
-                    "spotsweeper": "1.0.0"
+                    "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
                 "TAR": {
                     "tar": 1.34
@@ -76,10 +56,7 @@
                     "untar": 1.34
                 },
                 "EXTRACT_VISIUM_REGION": {
-                    "python": "3.11.11",
-                    "scikit-image": "0.26.0",
-                    "spatialdata": "0.7.2",
-                    "tifffile": "2026.1.28"
+                    "container": "docker.io/nfdata/spatialdata:v0.7.2"
                 },
                 "Workflow": {
                     "nfdata-omics/spatialomics": "v0.0.1dev"
