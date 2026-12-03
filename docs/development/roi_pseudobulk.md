@@ -139,10 +139,15 @@ table. The table shows one QC row per `sample_id`, with total evaluated and
 admitted ROI counts and per-criterion failures. **Quality control** shows one
 native stacked bar per `sample_id` with absolute counts. Each ROI contributes
 to one segment for admission, exclusion by a single criterion, or exclusion
-by multiple criteria. The separate
-**Dimensionality Reduction** section follows with the interactive PCA plot.
-QC reports cover all evaluated ROIs. The MultiQC PCA plot uses only ROIs with
+by multiple criteria. The **PCA** subsection shows PC1 and PC2 with their
+explained variance and a selector for colouring by metadata. The horizontal
+legend has reserved space so changing metadata leaves the plotting area stable.
+QC reports cover all evaluated ROIs. The interactive plot uses only ROIs with
 computed coordinates, while the published scores retain every ROI.
+
+`PLOT_PCA` renders the MultiQC HTML fragment from the filtered scores and
+explained-variance TSVs produced by preprocessing. It uses a separate Plotly
+environment and the standard MultiQC report template supplies the JavaScript.
 
 ## Interpretation
 

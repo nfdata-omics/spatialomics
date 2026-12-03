@@ -28,6 +28,7 @@ include { SPATIALDATA_AUGMENT_WITH_SEGMENTATION } from '../modules/local/spatial
 include { EXTRACT_FINAL_SPATIALDATA   } from '../modules/local/extract_final_spatialdata/main'
 include { SPATIAL_IMAGE_REPORTS       } from '../modules/local/spatial_image_reports/main'
 include { ASSEMBLE_SPATIAL_MULTIQC    } from '../modules/local/assemble_spatial_multiqc/main'
+include { PLOT_PCA                    } from '../modules/local/plot_pca/main'
 include { BIN2CELL                    } from '../modules/local/bin2cell/main'
 include { ANNOTATE_ANNDATA as ANNOTATE_ROI_PSEUDOBULK; ANNOTATE_ANNDATA as ANNOTATE_BIN2CELL } from '../modules/local/annotate_anndata/main'
 
@@ -348,10 +349,13 @@ workflow SPATIALOMICS {
         ['sample_id', 'metadata_patient_id', 'classification_name', 'slide', 'area', 'roi_status'],
         ['roi_id', 'obs_id']
     )
+    PLOT_PCA(
+        PSEUDOBULK_PREPROCESS.out.multiqc_scores
+            .join(PSEUDOBULK_PREPROCESS.out.explained_variance, failOnDuplicate: true, failOnMismatch: true)
+    )
     ch_multiqc_files = ch_multiqc_files.mix(PSEUDOBULK_PREPROCESS.out.multiqc_outcomes.map { _meta, path -> path })
         .mix(PSEUDOBULK_PREPROCESS.out.multiqc_table.map { _meta, path -> path })
-        .mix(PSEUDOBULK_PREPROCESS.out.multiqc_scores.map { _meta, path -> path })
-        .mix(PSEUDOBULK_PREPROCESS.out.explained_variance.map { _meta, path -> path })
+        .mix(PLOT_PCA.out.html.map { _meta, path -> path })
 
     ch_analysis_archive
         .map { meta, archive -> [meta.id, meta, archive] }

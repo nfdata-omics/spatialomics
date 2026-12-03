@@ -40,8 +40,8 @@ report_section_order:
     order: 10
   roi_pseudobulk_qc_outcomes:
     order: 30
-  dim_reduction:
-    order: 2200
+  roi_pseudobulk_pca:
+    order: 40
   spatial_overview:
     order: 2000
   "nfdata-omics-spatialomics-methods-description":
@@ -60,7 +60,6 @@ run_modules:
   - custom_content
   - fastqc
   - spaceranger
-  - dim_reduction
 
 # Remove these sections from the report
 remove_sections:
