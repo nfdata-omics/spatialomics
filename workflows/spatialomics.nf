@@ -550,13 +550,15 @@ workflow SPATIALOMICS {
     if (!multiqc_config && !multiqc_extra_content) {
         multiqc_configs.add(file("${projectDir}/assets/multiqc_compact.yml", checkIfExists: true))
     }
+    def report_logo = multiqc_logo ?: (multiqc_config ? null : "${projectDir}/assets/iu2-omics-logo.png")
+
     MULTIQC(
         ch_multiqc_files.flatten().collect().map { files ->
             [
                 [id: 'spatialomics'],
                 files,
                 multiqc_configs,
-                multiqc_logo ? file(multiqc_logo, checkIfExists: true) : [],
+                report_logo ? file(report_logo, checkIfExists: true) : [],
                 [],
                 [],
             ]

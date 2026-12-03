@@ -487,7 +487,7 @@
                 },
                 "multiqc_logo": {
                     "type": "string",
-                    "description": "Custom logo file to supply to MultiQC. File name must also be set in the MultiQC config file",
+                    "description": "Custom logo file to supply to MultiQC. The bundled report configuration uses the IU2-omics logo by default.",
                     "fa_icon": "fas fa-image",
                     "hidden": true
                 },
