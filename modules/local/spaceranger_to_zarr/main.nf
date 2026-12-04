@@ -73,14 +73,13 @@ process SPACERANGER_TO_ZARR {
         and has_nine_values(transform_matrices[key])
         for key in required_transform_keys
     )
-    cytassist_paths = list(spaceranger_path.rglob("cytassist_image.tiff"))
-    load_registered_cytassist = bool(cytassist_paths) and has_registration_matrices
-    if load_registered_cytassist and len(cytassist_paths) != 1:
-        raise ValueError(f"Expected one CytAssist TIFF for ${prefix}, found {len(cytassist_paths)}")
+    cytassist_path = spaceranger_path / "spatial" / "cytassist_image.tiff"
+    has_cytassist_image = cytassist_path.is_file()
+    load_registered_cytassist = has_cytassist_image and has_registration_matrices
     if not load_registered_cytassist:
         print(
             "Registered CytAssist image will not be loaded: "
-            f"image present={bool(cytassist_paths)}, "
+            f"image present={has_cytassist_image}, "
             f"complete registration matrices={has_registration_matrices}"
         )
 
@@ -104,7 +103,7 @@ process SPACERANGER_TO_ZARR {
     if load_registered_cytassist:
         # Project the original TIFF support. The registered raster can include
         # fill pixels outside this polygon after resampling.
-        with Image.open(cytassist_paths[0]) as image:
+        with Image.open(cytassist_path) as image:
             width, height = image.size
         cytassist_to_array = np.asarray(transform_matrices["cytassist_colrow_to_spot_colrow"]).reshape(3, 3)
         array_to_microscope = np.asarray(transform_matrices["spot_colrow_to_microscope_colrow"]).reshape(3, 3)
